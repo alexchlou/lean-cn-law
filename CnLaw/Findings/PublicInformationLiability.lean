@@ -3,6 +3,7 @@ import CnLaw.Generated.CivilCommercial.CivilCodePersonality
 import CnLaw.Semantics.Economic.PersonalInformation.PenaltyLiability
 import CnLawNational.S.Economic.S064
 import CnLaw.Semantics.Economic.PersonalInformation.ImpactAssessment
+import CnLaw.Semantics.Economic.PersonalInformation.HandlingChain
 import CnLaw.Semantics.Procedural.CivilProcedure.GeneralEvidenceRefusal
 
 /-!
@@ -1214,5 +1215,214 @@ theorem threeLogTests :
   constructor
   · exact ⟨rfl,rfl,rfl,rfl,rfl,by decide,rfl⟩
   constructor <;> exact ⟨rfl,rfl,rfl,rfl,rfl,by decide,rfl⟩
+
+/-! ## 日志由受托人保存，何时可认定委托方控制？
+
+固定委托方是当事人，也是本次处理的个人信息处理者。仅问拒交时的特定日志。
+对合同权利是否足够作两种假设。法定监督、协助与保存义务另审。
+未查清的调取途径保留未定。权限、拒交、正当理由、采纳和证明力分开。 -/
+
+inductive ControlReading where
+  | effective | entitlement
+  deriving DecidableEq, Repr
+
+structure Access where
+  survives : FactStatus  -- 当时仍有该记录，含可恢复的备份
+  demand : FactStatus    -- 对该记录有已到期、可行使的合同调取权
+  workable : FactStatus  -- 依约要求能在有关期间实际取得
+  inspect : FactStatus   -- 可访问这条记录，非笼统的系统登录
+  present : FactStatus   -- 经该访问可使法院核验，含在线展示
+  recover : FactStatus   -- 能实际还原该条记录
+  obtain : FactStatus    -- 委托方能安排恢复并取得可出示的结果
+  other : FactStatus     -- 其他足以支配该记录的途径，未排查则待核
+  deriving DecidableEq, Repr
+
+/-- 三种途径都按通常可运用的手段评价，不假设应当越权。已取得的副本另查。
+不要求独占、下载原件或自行操作服务器。 -/
+def nonContract (p : Access) :=
+  (p.inspect.and p.present).or ((p.recover.and p.obtain).or p.other)
+
+def controlAt (r : ControlReading) (l : LogLife) (p : Access) :=
+  let byContract := match r with
+    | .effective => p.demand.and p.workable
+    | .entitlement => p.demand
+  ((formed l).and p.survives).and (byContract.or (nonContract p))
+
+theorem otherRoutes (p : Access) :
+    (nonContract p = .established ↔
+      (p.inspect = .established ∧ p.present = .established) ∨
+      (p.recover = .established ∧ p.obtain = .established) ∨ p.other = .established) ∧
+    (nonContract p = .negated ↔
+      (p.inspect = .negated ∨ p.present = .negated) ∧
+      (p.recover = .negated ∨ p.obtain = .negated) ∧ p.other = .negated) := by
+  simp [nonContract, FactStatus.or_eq_established_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff]
+
+theorem controlBounds (r : ControlReading) (l : LogLife) (p : Access) :
+    (controlAt r l p = .established ↔
+      formed l = .established ∧ p.survives = .established ∧
+      ((p.demand = .established ∧ (r = .entitlement ∨ p.workable = .established)) ∨
+        nonContract p = .established)) ∧
+    (controlAt r l p = .negated ↔
+      formed l = .negated ∨ p.survives = .negated ∨
+      ((p.demand = .negated ∨ (r = .effective ∧ p.workable = .negated)) ∧
+        nonContract p = .negated)) := by
+  cases r <;> simp [controlAt, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    FactStatus.or_eq_established_iff, FactStatus.or_eq_negated_iff, and_assoc, or_assoc]
+
+/-- “未能肯定”包括待核。合同可执行性不明与已证不能调取分开。 -/
+theorem contractPivot (l : LogLife) (p : Access) :
+    (controlAt .entitlement l p = .established ∧
+      controlAt .effective l p ≠ .established) ↔
+    formed l = .established ∧ p.survives = .established ∧ p.demand = .established ∧
+      p.workable ≠ .established ∧ nonContract p ≠ .established := by
+  simp only [(controlBounds _ _ _).1, ne_eq]
+  grind
+
+theorem effectiveImpliesRightReading (l : LogLife) (p : Access)
+    (h : controlAt .effective l p = .established) :
+    controlAt .entitlement l p = .established := by
+  simp only [(controlBounds _ _ _).1] at *
+  grind
+
+/-- 任一条已证实的访问或恢复途径足够，其余途径待核不影响这一项。 -/
+theorem usableAccess (r : ControlReading) (h : ImpactAssessment.History) (p : Access)
+    (hs : p.survives = .established)
+    (ht : (p.inspect = .established ∧ p.present = .established) ∨
+      (p.recover = .established ∧ p.obtain = .established)) :
+    controlAt r (.made h) p = .established := by
+  apply (controlBounds _ _ _).1.mpr
+  refine ⟨rfl, hs, Or.inr ((otherRoutes p).1.mpr ?_)⟩
+  exact ht.imp_right Or.inl
+
+/-- 已查明存在一份第三方存档，其他途径均排除。 -/
+def storedOnly : Access :=
+  ⟨.established,.negated,.negated,.negated,.negated,.negated,.negated,.negated⟩
+
+theorem separateAccessTests (h : ImpactAssessment.History) :
+    let c := controlAt .effective (.made h)
+    let p := { storedOnly with demand := .established }
+    let t := { storedOnly with inspect := .established }
+    let b := { storedOnly with recover := .established }
+    c p = .negated ∧ c { p with workable := .undetermined } = .undetermined ∧
+    c { p with workable := .established } = .established ∧
+    c t = .negated ∧ c { t with present := .established } = .established ∧
+    c b = .negated ∧ c { b with obtain := .established } = .established ∧
+    c { storedOnly with other := .undetermined } = .undetermined := by
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+open CnLaw.Semantics.HandlingChain
+
+/-- 委托合规审查与控制均能通过的精确边界。即使有协助义务，也要另找调取途径。
+限委托事实已核、保存期已届满的上游检查。 -/
+theorem entrustedControl (m : Mandate) (a : Assessment) (p : Access) (l : LogLife) :
+    (examine (.entrust m) a = .met ∧ controlAt .effective l p = .established) ↔
+      mandateOK m = true ∧ assessed a = true ∧ formed l = .established ∧
+      p.survives = .established ∧
+      ((p.demand = .established ∧ p.workable = .established) ∨
+        nonContract p = .established) := by
+  simp [entrusted_iff, (controlBounds _ _ _).1, and_assoc]
+
+/-- 已查清的委托关系、已届满的三年窗口。返还或删除受托副本后，
+委托方可以另存合规记录。该份受托副本的控制另看请求时点。 -/
+theorem mandateAndAccess (r : ControlReading) (p : Access) (h : ImpactAssessment.History) :
+    let m : Mandate := ⟨true,true,true,true,true,false,false,.terminated,false,true,false⟩
+    let a : Assessment := ⟨true,true,true,true,true,3,3⟩
+    examine (.entrust m) a = .met ∧
+    controlAt r (.made h) { p with survives := .negated } = .negated ∧
+    examine (.entrust { m with retained := true, deleted := false }) a = .gap ∧
+    examine (.entrust { m with supervised := false }) a = .gap ∧
+    examine (.entrust { m with assisted := false }) a = .gap ∧
+    examine (.entrust m) { a with recordYears := 2 } = .gap ∧
+    controlAt r (.made h) { storedOnly with inspect := .established, present := .established } = .established := by
+  refine ⟨rfl, (controlBounds _ _ _).2.mpr (Or.inr (Or.inl rfl)), rfl,rfl,rfl,rfl, ?_⟩
+  exact usableAccess _ _ _ rfl (Or.inl ⟨rfl,rfl⟩)
+
+structure Response95 where
+  refused : FactStatus   -- 当事人本人的行为，不自动归入受托人的拒绝
+  justified : FactStatus
+  claimed : FactStatus
+  adopted : FactStatus
+  sufficient : FactStatus
+  deriving DecidableEq, Repr
+
+def asEvidence (r : ControlReading) (l : LogLife) (p : Access) (e : Response95) : RecordEvidence :=
+  ⟨controlAt r l p, e.refused, e.justified, e.claimed, e.adopted, e.sufficient⟩
+
+/-- 仅比较第 95 条证明错联的路径。另有证据足证错联时，无需本路径。 -/
+def accessClaim (r : ControlReading) (l : LogLife) (p : Access) (e : Response95)
+    (f : Facts) (otherLink : FactStatus) (care : CareFinding) :=
+  let link := fromRecord .faultOnly .wrongLink (asEvidence r l p e)
+  proofTrigger .faultOnly f (otherLink.or link) care
+
+def acceptedContent (e : Response95) : Prop :=
+  e.refused = .established ∧ e.justified = .negated ∧ e.claimed = .established ∧
+  e.adopted = .established ∧ e.sufficient = .established
+
+theorem accessEvidence (r : ControlReading) (l : LogLife) (p : Access) (e : Response95) :
+    (fromRecord .faultOnly .wrongLink (asEvidence r l p e) = .established ↔
+      controlAt r l p = .established ∧ acceptedContent e) ∧
+    (fromRecord .faultOnly .wrongLink (asEvidence r l p e) = .negated ↔
+      controlAt r l p = .negated ∨ e.refused = .negated ∨ e.justified = .established ∨
+      e.claimed = .negated ∨ e.adopted = .negated ∨ e.sufficient = .negated) := by
+  simp [fromRecord, mayInfer, GeneralEvidenceRefusal.generalInference, asEvidence,
+    individualBears, acceptedContent, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.not_eq_established_iff,
+    FactStatus.not_eq_negated_iff, and_assoc, or_assoc]
+
+theorem accessClaimBounds (r : ControlReading) (l : LogLife) (p : Access) (e : Response95)
+    (f : Facts) (x : FactStatus) (d : CareFinding) :
+    (accessClaim r l p e f x d = .established ↔
+      (x = .established ∨ (controlAt r l p = .established ∧ acceptedContent e)) ∧
+      f.infringement = .established ∧ f.damage = .established ∧ f.causation = .established ∧
+      (d = .omitted ∨ d = .unresolved)) ∧
+    (accessClaim r l p e f x d = .negated ↔
+      (x = .negated ∧ fromRecord .faultOnly .wrongLink (asEvidence r l p e) = .negated) ∨
+      f.infringement = .negated ∨ f.damage = .negated ∨ f.causation = .negated) := by
+  constructor
+  · simp only [accessClaim, (proofTrigger_iff _ _ _).1, personalProof,
+      FactStatus.or_eq_established_iff, (accessEvidence _ _ _ _).1, and_assoc]
+  · simp only [accessClaim, proofTrigger, damages, article69Paragraph1_negated_iff,
+      FactStatus.or_eq_negated_iff, FactStatus.and_eq_negated_iff]
+
+/-- 控制解释的差异何时传到赔偿？固定对拒交及证明力的评价作条件比较。 -/
+theorem accessPivot (l : LogLife) (p : Access) (e : Response95)
+    (f : Facts) (x : FactStatus) (d : CareFinding) :
+    (accessClaim .entitlement l p e f x d = .established ∧
+     accessClaim .effective l p e f x d ≠ .established) ↔
+      (controlAt .entitlement l p = .established ∧ controlAt .effective l p ≠ .established) ∧
+      x ≠ .established ∧ acceptedContent e ∧ f.infringement = .established ∧
+      f.damage = .established ∧ f.causation = .established ∧
+      (d = .omitted ∨ d = .unresolved) := by
+  simp only [(accessClaimBounds _ _ _ _ _ _ _).1, ne_eq]
+  grind
+
+def accessTest (f : Facts) : Prop :=
+  let l := LogLife.made none
+  let p := { storedOnly with demand := .established, workable := .undetermined }
+  let t := { storedOnly with inspect := .established, present := .established }
+  let b := { storedOnly with recover := .established, obtain := .established }
+  let e : Response95 := ⟨.established,.negated,.established,.established,.established⟩
+  accessClaim .entitlement l p e f .negated .unresolved = .established ∧
+  accessClaim .effective l p e f .negated .unresolved = .undetermined ∧
+  accessClaim .effective l t e f .negated .unresolved = .established ∧
+  accessClaim .effective l b e f .negated .unresolved = .established ∧
+  accessClaim .effective l b { e with refused := .negated } f .negated .unresolved = .negated ∧
+  accessClaim .effective l t { e with justified := .established } f .negated .unresolved = .negated ∧
+  accessClaim .effective l storedOnly { e with refused := .negated }
+    f .established .unresolved = .established
+
+/-- 无论如何评价其他途径，只要另证错联，控制分歧不再改变这一项给付。 -/
+theorem independentLink (r : ControlReading) (l : LogLife) (p : Access) (e : Response95)
+    (f : Facts) (d : CareFinding) :
+    accessClaim r l p e f .established d = proofTrigger .faultOnly f .established d := by
+  simp only [accessClaim, FactStatus.established_or]
+
+theorem threeAccessTests :
+    accessTest (row true false false) ∧ accessTest (row true false true) ∧
+    accessTest (row true true true) := by
+  constructor
+  · exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
+  constructor <;> exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
 end CnLaw.Findings.PublicInformationLiability
