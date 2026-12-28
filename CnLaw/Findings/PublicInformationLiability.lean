@@ -8,7 +8,7 @@ import CnLawNational.S.Economic.S064
 
 限自 2021 年 11 月 1 日起两法共同适用的处理，同一自然人、处理者、行为、
 时点、损害及请求。主要检验《民法典》第 1036 条第 2 项与《个人信息保护法》
-第 69 条第 1 款在赔偿问题上的交集。文末另核第 1 项。其他独立处理事由已排除。
+第 69 条第 1 款在赔偿问题上的交集。另核第 1 项。其他独立处理事由已排除。
 每条只给出一个方向的约束。免责候选和赔偿触发都需要外部认定，
 把两者各自当作终局指令是待检验的假设。
 -/
@@ -600,5 +600,199 @@ theorem qualityDifference : Interpretation.DisagreeOn
     (fun q => qualityPayment .blanket (row true false false) q = .established) := by
   exact ⟨⟨.established, .negated, .established, .established, .negated⟩, rfl,
     Or.inl ⟨rfl, by decide⟩⟩
+
+/-! ## 第 8 条的两种标准与第 69 条的无过错证明
+
+只比较同一争议输出已出现不准确或不完整时的义务与证明。
+以下措施是可反驳的解释试验，不是统一的法定清单。初次输出与
+收到有根据的更正请求后的迟延是两项指摘，各用自己的损害和证据。 -/
+
+open CnLaw.Generated.CivilCodeTort CnLawNational.S.Economic.S064 in
+theorem carePaths :
+    sec_1165.live "2" ∧ sec_1166.live "1" ∧ s_8.live "1" ∧
+    s_46.live "2" ∧ s_69.live "1" := by decide
+
+structure Checks where
+  basic : FactStatus     -- 已按用途核对来源、身份及信息时点
+  warning : FactStatus   -- 有同名、来源冲突等具体警讯
+  limit : FactStatus     -- 当时可知且与本次错误相关的技术限制
+  further : FactStatus   -- 已作足以应对该风险的补充核验
+  contained : FactStatus -- 经评估无合理可行的进一步核验，且已适当限制输出
+  deriving DecidableEq, Repr
+
+/-- 普通核验之外，具体警讯或已知技术限制要求额外回应。
+技术局限本身不能代替核验，也不能代替限制高风险输出。 -/
+def initialCare (c : Checks) :=
+  c.basic.and (((c.warning.or c.limit).not.or c.further).or (c.limit.and c.contained))
+
+theorem initialCare_iff (c : Checks) :
+    initialCare c = .established ↔ c.basic = .established ∧
+      ((c.warning = .negated ∧ c.limit = .negated) ∨ c.further = .established ∨
+        c.limit = .established ∧ c.contained = .established) := by
+  simp only [initialCare, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.not_eq_established_iff, FactStatus.or_eq_negated_iff, or_assoc]
+
+/-- 即使局限已核实，仍须基本核验及相应风险处置。 -/
+theorem technicalLimit (c : Checks) (hl : c.limit = .established) :
+    initialCare c = .established ↔ c.basic = .established ∧
+      (c.further = .established ∨ c.contained = .established) := by
+  simp [initialCare_iff, hl]
+
+/-- 同一套基本核验在普通场景与出现警讯时效果不同。 -/
+theorem checksByRisk (c : Checks) (hb : c.basic = .established)
+    (hl : c.limit = .negated) (hf : c.further = .negated) :
+    initialCare c = c.warning.not := by
+  simp [initialCare, hb, hl, hf, FactStatus.or_negated,
+    FactStatus.negated_and, FactStatus.established_and]
+
+inductive Standard where
+  | result | diligence
+  deriving DecidableEq, Repr
+
+/-- 固定质量瑕疵事实，重新评价首次输出的义务。两种标准均不改写举证结果。 -/
+def assessedBreach (s : Standard) (q : Quality) (c : Checks) : FactStatus :=
+  match s with
+  | .result => defect q
+  | .diligence => (defect q).and (initialCare c).not
+
+def assessedClaim (s : Standard) (f : Facts) (q : Quality) (c : Checks) :=
+  qualityClaim f { q with breach := assessedBreach s q c }
+
+/-- 结果标准仍须全部赔偿要件。注意标准的这条路径还要求已否定尽责。
+尽责未定不能当作已认定失职。 -/
+theorem assessedClaim_iff (f : Facts) (q : Quality) (c : Checks) :
+    (assessedClaim .result f q c = .established ↔
+      defect q = .established ∧ damages f = .established) ∧
+    (assessedClaim .diligence f q c = .established ↔
+      assessedClaim .result f q c = .established ∧ initialCare c = .negated) := by
+  have hd (b) : defect { q with breach := b } = defect q := rfl
+  simp only [assessedClaim, qualityClaim, hd, assessedBreach,
+    FactStatus.and_eq_established_iff, FactStatus.not_eq_established_iff]
+  grind
+
+/-- 第 46 条第 2 款对照。限已收到有根据的请求且存在可纠正的缺陷，
+只审查核实、及时更正或补充这项指摘。 -/
+structure Response where
+  verified : FactStatus
+  correctedInTime : FactStatus
+  deriving DecidableEq, Repr
+
+def responseCare (r : Response) := r.verified.and r.correctedInTime
+
+/-- 主张已尽责与证成已尽责分开。record 概括对应期间的可采证据
+能否覆盖实际采取的措施及本项其余争点。这里只给一条证明无过错的充分路径。 -/
+def support (care record : FactStatus) := care.and record
+
+/-- 若法院采纳该充分性假设，哪些原举证认定可以保留？
+不能满足这条路径不推出举证失败。 -/
+def fitsProof (care record : FactStatus) (f : Facts) : Prop :=
+  support care record = .established → f.noFaultShown = .established
+
+theorem proofEffect (care record : FactStatus) (f : Facts) (h : damages f = .established) :
+    fitsProof care record f ↔ support care record ≠ .established := by
+  have hn := ((damages_iff f).mp h).2.2.2
+  simp [fitsProof, hn]
+
+/-- 采纳充分证明后，侵害、损害、因果即使都成立，上游模型也只给未定。
+结果义务仍可能违反。注意义务路径则因尽责而被否定。 -/
+theorem acceptedChecks (f : Facts) (q : Quality) (c : Checks) (record : FactStatus)
+    (hd : defect q = .established) (hi : f.infringement = .established)
+    (hx : f.damage = .established) (hc : f.causation = .established)
+    (hs : support (initialCare c) record = .established)
+    (ha : fitsProof (initialCare c) record f) :
+    f.noFaultShown = .established ∧ assessedBreach .result q c = .established ∧
+    assessedClaim .result f q c = .undetermined ∧
+    assessedBreach .diligence q c = .negated ∧
+    assessedClaim .diligence f q c = .negated := by
+  have hcare := ((FactStatus.and_eq_established_iff _ _).mp hs).1
+  have hn := ha hs
+  have h69 := proofBoundary f hi hx hc (by simp [hn])
+  have hq (b) : defect { q with breach := b } = defect q := rfl
+  simp only [assessedClaim, qualityClaim, hq, assessedBreach, hd, h69, hcare, hn]
+  exact ⟨trivial, trivial, rfl, rfl, rfl⟩
+
+/-- 只改事后处置，不能改变首次输出时的尽责证明。另行只争迟延时仍要核实。
+before 和 later 的举证及损害认定必须分别取得。 -/
+def byStage (c : Checks) (r : Response) (before later : FactStatus) :=
+  (support (initialCare c) before, support (responseCare r) later)
+
+theorem timelyCorrection (c : Checks) (r r' : Response) (a b : FactStatus) :
+    (byStage c r a b).1 = (byStage c r' a b).1 ∧
+    ((byStage c r a b).2 = .established ↔
+      r.verified = .established ∧ r.correctedInTime = .established ∧ b = .established) := by
+  simp only [byStage, support, responseCare, FactStatus.and_eq_established_iff,
+    and_assoc, true_and]
+
+/-- 已证明及时核实和更正，若仅争收到请求后的迟延，采纳该路径即
+排除相应的第 69 条触发，不处理其他期间、其他义务或赔偿数额。 -/
+theorem responseEffect (r : Response) (record : FactStatus) (later : Facts)
+    (h : support (responseCare r) record = .established)
+    (ha : fitsProof (responseCare r) record later) :
+    ¬ damages later = .established := by
+  intro hd
+  exact ((proofEffect _ _ _ hd).mp ha) h
+
+/-- 三个原行都可出现“采取措施但证据待核”。保留原举证失败认定，
+对同一质量瑕疵，结果标准与行为标准可分歧。 -/
+theorem careWitness (f : Facts) (h : opposed .aligned f) :
+    let q : Quality := ⟨.established, .negated, .undetermined, .negated, .negated⟩
+    let c : Checks := ⟨.established, .established, .negated, .established, .negated⟩
+    fitsProof (initialCare c) .undetermined f ∧
+    ¬ fitsProof (initialCare c) .established f ∧
+    assessedClaim .result f q c = .established ∧
+    assessedClaim .diligence f q c = .negated := by
+  dsimp only
+  rw [proofEffect _ _ _ h.2, proofEffect _ _ _ h.2]
+  simp only [assessedClaim, qualityClaim, h.2]
+  exact ⟨by decide, by decide, rfl, rfl⟩
+
+/-- 局限、基本核验、事后及时更正可以同时存在。若有未处置的具体
+风险，采纳本试验的证明规则仍允许首次输出触发赔偿。
+同一组事实能支持就后续迟延证明无过错。 -/
+theorem unresolvedRisk (f : Facts) (h : damages f = .established) :
+    let c : Checks := ⟨.established, .established, .established, .negated, .negated⟩
+    let r : Response := ⟨.established, .established⟩
+    byStage c r .established .established = (.negated, .established) ∧
+    fitsProof (initialCare c) .established f ∧
+    ¬ fitsProof (responseCare r) .established f := by
+  dsimp only
+  rw [proofEffect _ _ _ h, proofEffect _ _ _ h]
+  decide
+
+/-- 当尽责事实成立但无过错证明失败时，两种义务标准在首次输出处分歧。 -/
+theorem standardDifference (q : Quality) (c : Checks)
+    (hd : defect q = .established) (hc : initialCare c = .established) :
+    Interpretation.DisagreeOn (fun f => opposed .aligned f)
+      (fun f => assessedClaim .result f q c = .established)
+      (fun f => assessedClaim .diligence f q c = .established) := by
+  have h := (roleTest_iff _).mp test903.1
+  refine ⟨_, h, Or.inl ⟨(assessedClaim_iff _ _ _).1.mpr ⟨hd, h.2⟩, ?_⟩⟩
+  intro a
+  have hn := ((assessedClaim_iff _ _ _).2.mp a).2
+  rw [hc] at hn
+  contradiction
+
+/-- 未证成这条充分路径时，原举证结论无论成功、失败或待核都相容。
+只要证成且采纳，则仅成功相容。这里不替法院认定证据。 -/
+theorem proofOptions (care record : FactStatus) (f : Facts) :
+    fitsProof care record { f with noFaultShown := .established } ∧
+    ((∀ outcome, fitsProof care record { f with noFaultShown := outcome }) ↔
+      support care record ≠ .established) := by
+  refine ⟨fun _ => rfl, ?_, ?_⟩
+  · intro h hs
+    have he : FactStatus.negated = .established := h .negated hs
+    contradiction
+  · exact fun hn _ hs => (hn hs).elim
+
+/-- 记录没有交代尽责事实，与法院已认定未尽责不同。
+即使保留第 69 条的原认定，注意标准下也须区分这两种输入。 -/
+theorem careUnknown (q : Quality) (c : Checks) (f : Facts)
+    (hd : defect q = .established) (hf : damages f = .established)
+    (hc : initialCare c = .undetermined) :
+    assessedClaim .result f q c = .established ∧
+    assessedClaim .diligence f q c = .undetermined := by
+  have hq (b) : defect { q with breach := b } = defect q := rfl
+  simp only [assessedClaim, qualityClaim, hq, assessedBreach, hd, hf, hc]
+  exact ⟨rfl, rfl⟩
 
 end CnLaw.Findings.PublicInformationLiability

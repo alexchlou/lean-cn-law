@@ -10,8 +10,8 @@
       "topic_class": "obligation_or_ambiguity_gap",
       "priority": "standard",
       "title_zh": "已公开个人信息再利用时，合理处理免责与侵害致损的赔偿责任如何衔接？",
-      "summary_zh": "合法公开的记录被错联到同名者时，来源的使用权限与输出的信息质量须分别判断。若第8条质量义务违反且第69条赔偿要件齐备，仅限使用权限的免责不排除给付。若把初步免责扩至质量，还要说明是否覆盖该输出及为何优先。",
-      "counterexample_zh": "假设平台合理使用两条合法公开的记录，未获同意，无明确拒绝、重大影响或重大利益侵害。平台新添的同一人归属错误且未公开。再假定违反质量义务、侵害、损害和因果成立，处理者未能证明无过错。限定免责对象时保留给付。若直接移用来源免责，两条终局指令相反。未核实有裁判同时确认上述全部条件。",
+      "summary_zh": "合法使用公开记录，仍要核对同名错联造成的质量问题。结果标准看输出瑕疵，注意标准还看是否尽到相应注意。两者均须检查第69条的无过错证明。技术局限及事后更正不能单独证明首次发布已尽责。",
+      "counterexample_zh": "假设平台在合理范围内利用合法公开的信息，无同意、明确拒绝、重大影响或重大利益侵害。虽作基本核验，仍明知同名误配风险而未补查或限缩，新增未经公开的错误关联。收到请求后核实并及时更正。若首次发布已侵害权益并致损，处理者未证明无过错，两种标准都可触发该项赔偿。更正可回应后续迟延。直接移用来源免责则有相反指令。未核实有裁判确认全部条件。",
       "quote": "处理个人信息侵害个人信息权益造成损害，个人信息处理者不能证明自己没有过错的，应当承担损害赔偿等侵权责任。",
       "lean_file": "CnLaw/Findings/PublicInformationLiability.lean",
       "lean_theorems": [
@@ -36,11 +36,21 @@
         "CnLaw.Findings.PublicInformationLiability.quality967",
         "CnLaw.Findings.PublicInformationLiability.quality983",
         "CnLaw.Findings.PublicInformationLiability.qualityWitnesses",
-        "CnLaw.Findings.PublicInformationLiability.qualityDifference"
+        "CnLaw.Findings.PublicInformationLiability.qualityDifference",
+        "CnLaw.Findings.PublicInformationLiability.technicalLimit",
+        "CnLaw.Findings.PublicInformationLiability.checksByRisk",
+        "CnLaw.Findings.PublicInformationLiability.assessedClaim_iff",
+        "CnLaw.Findings.PublicInformationLiability.acceptedChecks",
+        "CnLaw.Findings.PublicInformationLiability.timelyCorrection",
+        "CnLaw.Findings.PublicInformationLiability.responseEffect",
+        "CnLaw.Findings.PublicInformationLiability.unresolvedRisk",
+        "CnLaw.Findings.PublicInformationLiability.standardDifference",
+        "CnLaw.Findings.PublicInformationLiability.proofOptions",
+        "CnLaw.Findings.PublicInformationLiability.careUnknown"
       ],
       "target_citation": "《中华人民共和国民法典》第1036条第2项",
       "official_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html",
-      "summary_en": "Lawful use of two public records does not establish disclosure of a new link between them. Where a quality breach satisfies Article 69, permission alone leaves payment intact. Extending the exemption to the output and giving it priority are separate hypotheses."
+      "summary_en": "Lawful use of public records leaves mistaken identity open to review. The result standard asks about defects, the care standard also about diligence. Both preserve proof of no fault under Article 69. Technical limits and later correction alone cannot establish earlier care."
     }
   ],
   "proof_links": []
