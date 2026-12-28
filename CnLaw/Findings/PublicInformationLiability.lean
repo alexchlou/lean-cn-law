@@ -1425,4 +1425,259 @@ theorem threeAccessTests :
   · exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
   constructor <;> exact ⟨rfl,rfl,rfl,rfl,rfl,rfl,rfl⟩
 
+/-! ## 合同调取应努力到何种程度？
+
+仅讨论当事人未交出同一份日志的场合。受托方回绝不计为委托方拒交。
+比较已有独立拒交依据、以及法院还可从可归责的不作为认定拒交两种假设。
+费用按个案审查。取证时的配合与处理时的核验分开。 -/
+
+inductive Attempt where
+  | never
+  | declined (pursued : FactStatus) -- 已有具体请求遭拒，是否采取所指的后续措施
+  deriving DecidableEq, Repr
+
+structure Steps where
+  attempt : Attempt
+  ordinary : FactStatus    -- 未请求时，提出这项请求属合理可行的通常步骤
+  timely : FactStatus      -- 遭拒后，特定补救有望在有关期间取得该证据
+  proportionate : FactStatus -- 该补救的负担与取证需要相称
+  bypassed : FactStatus    -- 另有适当、可行的非合同途径却未用
+  deriving DecidableEq, Repr
+
+/-- 不设必须另诉或必须催告几次的要求。未查明其他途径时须如实输入。 -/
+def missedStep (p : Access) (s : Steps) :=
+  let skipped := match s.attempt with
+    | .never => p.workable.and s.ordinary
+    | .declined tried => (s.timely.and s.proportionate).and tried.not
+  (p.demand.and skipped).or ((nonContract p).and s.bypassed)
+
+theorem firstRequest (p : Access) (s : Steps) :
+    (missedStep p { s with attempt := .never } = .established ↔
+      (p.demand = .established ∧ p.workable = .established ∧ s.ordinary = .established) ∨
+      nonContract p = .established ∧ s.bypassed = .established) ∧
+    (missedStep p { s with attempt := .never } = .negated ↔
+      (p.demand = .negated ∨ p.workable = .negated ∨ s.ordinary = .negated) ∧
+      (nonContract p = .negated ∨ s.bypassed = .negated)) := by
+  simp [missedStep, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff]
+
+theorem furtherRemedy (p : Access) (s : Steps) (tried : FactStatus) :
+    let gap := missedStep p { s with attempt := .declined tried }
+    (gap = .established ↔
+      (p.demand = .established ∧ s.timely = .established ∧ s.proportionate = .established ∧
+        tried = .negated) ∨ nonContract p = .established ∧ s.bypassed = .established) ∧
+    (gap = .negated ↔
+      (p.demand = .negated ∨ s.timely = .negated ∨ s.proportionate = .negated ∨
+        tried = .established) ∧ (nonContract p = .negated ∨ s.bypassed = .negated)) := by
+  simp [missedStep, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff, and_assoc, or_assoc]
+
+structure Expense where
+  high : FactStatus        -- 有根据的显著高额恢复成本
+  remains : FactStatus     -- 核对范围和费用分担后，实际负担仍显著失衡
+  cheaper : FactStatus     -- 另有成本相称、同等可核验的方式
+  accepted : FactStatus    -- 就该成本障碍法院认可其可正当化不交
+  otherGround : FactStatus -- 费用以外的正当理由
+  deriving DecidableEq, Repr
+
+def goodReason (b : Expense) :=
+  b.otherGround.or (b.high.and (b.remains.and (b.cheaper.not.and b.accepted)))
+
+theorem expenseBounds (b : Expense) :
+    (goodReason b = .established ↔ b.otherGround = .established ∨
+      b.high = .established ∧ b.remains = .established ∧ b.cheaper = .negated ∧
+      b.accepted = .established) ∧
+    (goodReason b = .negated ↔ b.otherGround = .negated ∧
+      (b.high = .negated ∨ b.remains = .negated ∨ b.cheaper = .established ∨
+       b.accepted = .negated)) := by
+  simp [goodReason, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff]
+
+/-- 民诉法解释第 112 条第 2 款。限申请成立后因提交实际产生的费用。
+即使申请人负担此项费用，尚须查明是否另有未解决的负担。 -/
+theorem productionCost (r : DocumentProduction.Review) (incurred : FactStatus)
+    (b : Expense) (h : b.otherGround = .negated) :
+    ((DocumentProduction.review.expected r incurred).applicantBearsCost = .established ↔
+      (DocumentProduction.review.expected r incurred).orderByRuling = .established ∧
+      incurred = .established) ∧
+    goodReason { b with remains := .negated } = .negated ∧
+    goodReason { b with cheaper := .established } = .negated := by
+  simp [DocumentProduction.review, FactStatus.and_eq_established_iff, goodReason, h,
+    FactStatus.not, FactStatus.negated_and, FactStatus.and_negated, FactStatus.negated_or]
+
+inductive RefusalReading where
+  | independent | includeOmission
+  deriving DecidableEq, Repr
+
+structure NonProduction where
+  steps : Steps
+  chance : FactStatus     -- 要求具体且有合理的提交机会
+  attributed : FactStatus -- 法院结合说明、往来等将不作为归责于委托方
+  direct : FactStatus     -- 另有证据足认委托方本人拒交
+  expense : Expense
+  deriving DecidableEq, Repr
+
+def refusalBy (r : RefusalReading) (p : Access) (n : NonProduction) :=
+  match r with
+  | .independent => n.direct
+  | .includeOmission => n.direct.or (n.chance.and ((missedStep p n.steps).and n.attributed))
+
+theorem personalRefusal (p : Access) (n : NonProduction) :
+    (refusalBy .includeOmission p n = .established ↔ n.direct = .established ∨
+      n.chance = .established ∧ missedStep p n.steps = .established ∧
+      n.attributed = .established) ∧
+    (refusalBy .includeOmission p n = .negated ↔ n.direct = .negated ∧
+      (n.chance = .negated ∨ missedStep p n.steps = .negated ∨ n.attributed = .negated)) := by
+  simp [refusalBy, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff]
+
+/-- 第 95 条先看控制、本人拒交及有无理由，再看个人的证明责任和具体主张。 -/
+def unjustified (c : ControlReading) (r : RefusalReading) (l : LogLife)
+    (p : Access) (n : NonProduction) :=
+  (controlAt c l p).and ((refusalBy r p n).and (goodReason n.expense).not)
+
+theorem refusalBounds (c : ControlReading) (r : RefusalReading) (l : LogLife)
+    (p : Access) (n : NonProduction) :
+    (unjustified c r l p n = .established ↔ controlAt c l p = .established ∧
+      refusalBy r p n = .established ∧ goodReason n.expense = .negated) ∧
+    (unjustified c r l p n = .negated ↔ controlAt c l p = .negated ∨
+      refusalBy r p n = .negated ∨ goodReason n.expense = .established) := by
+  simp [unjustified, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff]
+
+theorem omissionPivot (c : ControlReading) (l : LogLife) (p : Access) (n : NonProduction) :
+    (unjustified c .includeOmission l p n = .established ∧
+      unjustified c .independent l p n ≠ .established) ↔
+      controlAt c l p = .established ∧ n.direct ≠ .established ∧
+      n.chance = .established ∧ missedStep p n.steps = .established ∧
+      n.attributed = .established ∧ goodReason n.expense = .negated := by
+  simp only [ne_eq, (refusalBounds ..).1, refusalBy]
+  grind [FactStatus.or_eq_established_iff, FactStatus.and_eq_established_iff]
+
+structure LinkClaim where
+  claimed : FactStatus
+  adopted : FactStatus
+  sufficient : FactStatus
+  deriving DecidableEq, Repr
+
+def effortResponse (r : RefusalReading) (p : Access) (n : NonProduction) (k : LinkClaim) :
+    Response95 :=
+  ⟨refusalBy r p n, goodReason n.expense, k.claimed, k.adopted, k.sufficient⟩
+
+theorem effortInference (c : ControlReading) (r : RefusalReading) (l : LogLife)
+    (p : Access) (n : NonProduction) (k : LinkClaim) :
+    let e := asEvidence c l p (effortResponse r p n k)
+    (mayInfer .faultOnly .wrongLink e = .established ↔
+      unjustified c r l p n = .established ∧ k.claimed = .established) ∧
+    (fromRecord .faultOnly .wrongLink e = .established ↔
+      unjustified c r l p n = .established ∧ k.claimed = .established ∧
+      k.adopted = .established ∧ k.sufficient = .established) ∧
+    mayInfer .faultOnly .missedCheck e = .negated := by
+  refine ⟨?_, ?_, (issueBoundary _).2.2⟩ <;>
+    simp [effortResponse, unjustified, fromRecord, mayInfer, asEvidence, individualBears,
+      GeneralEvidenceRefusal.generalInference, FactStatus.and_eq_established_iff, and_assoc]
+
+/-- 只争首次核验。材料可以来自其他证据或恢复的内容。weight 说明材料是否
+足以查明该项核验，closedUnknown 仅在已知审结仍不能查清时取真。 -/
+def careFrom (checks : Checks) (weight : FactStatus) (closedUnknown : Bool) :=
+  match initialCare checks, weight with
+  | .established, .established => CareFinding.diligent
+  | .negated, .established => .omitted
+  | _, _ => if closedUnknown then .unresolved else .unreported
+
+theorem rebuttalByChecks (a : Checks) (w : FactStatus) (closed : Bool) :
+    (lackOfFault (careFrom a w closed) = .established ↔
+      initialCare a = .established ∧ w = .established) ∧
+    (lackOfFault (careFrom a w closed) = .negated ↔
+      (initialCare a = .negated ∧ w = .established) ∨
+      ((initialCare a = .undetermined ∨ w ≠ .established) ∧ closed = true)) := by
+  cases h : initialCare a <;> cases w <;> cases closed <;>
+    simp [careFrom, h, lackOfFault]
+
+/-- 比较同一次未提交的两种评价。先前尽责已证时，即使诉讼中另有拒交，
+也不以这一点触发仅就首次核验主张的给付。 -/
+def effortClaim (c : ControlReading) (r : RefusalReading) (l : LogLife)
+    (p : Access) (n : NonProduction) (k : LinkClaim) (f : Facts) (x : FactStatus)
+    (d : CareFinding) :=
+  accessClaim c l p (effortResponse r p n k) f x d
+
+theorem effortPayment (c : ControlReading) (r : RefusalReading) (l : LogLife)
+    (p : Access) (n : NonProduction) (k : LinkClaim) (f : Facts) (x : FactStatus)
+    (d : CareFinding) :
+    (effortClaim c r l p n k f x d = .established ↔
+      (x = .established ∨ (unjustified c r l p n = .established ∧ k.claimed = .established ∧
+        k.adopted = .established ∧ k.sufficient = .established)) ∧
+      f.infringement = .established ∧ f.damage = .established ∧
+      f.causation = .established ∧ lackOfFault d = .negated) ∧
+    (effortClaim c r l p n k f x d = .negated ↔
+      (x = .negated ∧ (unjustified c r l p n = .negated ∨ k.claimed = .negated ∨
+        k.adopted = .negated ∨ k.sufficient = .negated)) ∨
+      f.infringement = .negated ∨ f.damage = .negated ∨ f.causation = .negated) := by
+  have hd : (d = .omitted ∨ d = .unresolved) ↔ lackOfFault d = .negated := by
+    cases d <;> decide
+  simp only [effortClaim, (accessClaimBounds ..).1, (accessClaimBounds ..).2,
+    (refusalBounds ..).1, (refusalBounds ..).2, (accessEvidence ..).2, hd,
+    acceptedContent, effortResponse, and_assoc, or_assoc, and_self]
+
+theorem effortPivot (c : ControlReading) (l : LogLife) (p : Access) (n : NonProduction)
+    (k : LinkClaim) (f : Facts) (x : FactStatus) (d : CareFinding) :
+    (effortClaim c .includeOmission l p n k f x d = .established ∧
+      effortClaim c .independent l p n k f x d ≠ .established) ↔
+      (unjustified c .includeOmission l p n = .established ∧
+        unjustified c .independent l p n ≠ .established) ∧
+      x ≠ .established ∧ k.claimed = .established ∧ k.adopted = .established ∧
+      k.sufficient = .established ∧ f.infringement = .established ∧
+      f.damage = .established ∧ f.causation = .established ∧ lackOfFault d = .negated := by
+  simp only [ne_eq, (effortPayment ..).1]
+  grind
+
+theorem separateDates (c : ControlReading) (r : RefusalReading) (l : LogLife)
+    (p : Access) (n : NonProduction) (k : LinkClaim) (f : Facts) (x : FactStatus)
+    (a : Checks) (w : FactStatus) (closed : Bool)
+    (h : personalProof f .established) :
+    (initialCare a = .established → w = .established →
+      effortClaim c r l p n k f x (careFrom a w closed) ≠ .established) ∧
+    (effortClaim c r l p n k f .established .unresolved = .established) := by
+  obtain ⟨_, hi, hd, hc⟩ := h
+  constructor
+  · intro ha hw pay
+    have no := (rebuttalByChecks a w closed).1.mpr ⟨ha, hw⟩
+    have fail := ((effortPayment ..).1.mp pay).2.2.2.2
+    simp [no] at fail
+  · exact (effortPayment ..).1.mpr ⟨Or.inl rfl, hi, hd, hc, rfl⟩
+
+/-- 每组只改变点名的事实。具有具体合同权，假设当前仍能正常取得，
+第三方的一次回绝并未令履行成为不可能。费用情形另有直接拒交证据。 -/
+def effortTest (f : Facts) : Prop :=
+  let p := { storedOnly with demand := .established, workable := .established }
+  let s : Steps := ⟨.never, .established, .established, .established, .negated⟩
+  let b : Expense := ⟨.negated, .negated, .negated, .negated, .negated⟩
+  let n : NonProduction := ⟨s, .established, .established, .negated, b⟩
+  let refused := { n with steps := { s with attempt := .declined .established } }
+  let idle := { n with steps := { s with attempt := .declined .negated } }
+  let fee := { b with high := .established, remains := .established, accepted := .established }
+  let costly := { refused with direct := .established, expense := fee }
+  let u := unjustified .effective .includeOmission (.made none) p
+  let k : LinkClaim := ⟨.established, .established, .established⟩
+  let pay := fun m => effortClaim .effective .includeOmission (.made none) p m k f
+  u n = .established ∧ u { n with attributed := .negated } = .negated ∧
+  u refused = .negated ∧ u { refused with direct := .established } = .established ∧
+  u idle = .established ∧ u { idle with steps := { idle.steps with timely := .negated } } = .negated ∧
+  u costly = .negated ∧
+  u { costly with expense := { costly.expense with cheaper := .established } } = .established ∧
+  pay n .negated .unresolved = .established ∧ pay n .negated .diligent ≠ .established ∧
+  pay refused .established .unresolved = .established ∧
+  pay idle .negated .unreported = .undetermined ∧
+  pay costly .negated .unresolved = .negated ∧ pay costly .established .unresolved = .established
+
+theorem threeEffortTests :
+    effortTest (row true false false) ∧ effortTest (row true false true) ∧
+    effortTest (row true true true) := by
+  constructor
+  · unfold effortTest
+    decide
+  constructor <;> unfold effortTest <;> decide
+
 end CnLaw.Findings.PublicInformationLiability
