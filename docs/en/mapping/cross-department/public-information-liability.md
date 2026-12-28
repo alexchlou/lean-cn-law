@@ -62,6 +62,28 @@ Significant impact closes the public route without consent. Absent consent defea
 
 The three rows use binary inputs. With unknowns five combinations survive the last check. The additional two have no significant impact with consent unknown, or valid consent with impact unknown (`familyCriteria`). They add no verified cases.
 
+## Does lawful access excuse a false attribution?
+
+**Lawful use of public material alone cannot justify linking two people who share a name.** Publication of each record does not establish prior lawful disclosure of the association. Fix the output, time, alleged quality violation and harm. Attributing the original infringement, damage, causation and proof findings to this output is an additional hypothesis. Evidence on collection cannot simply be transferred to display.
+
+PIPL Article 8 requires information quality. For inaccurate or incomplete output, assess breach separately. Then check infringement, resulting damage, causation and failure to prove absence of fault for that breach (`qualityClaim_iff`). Missing findings remain open (`qualityUncertainty`). Civil Code Article 1037(1) and PIPL Article 46 permit correction requests upon discovery. The handler must verify and promptly correct or supplement on request. The request can stand even if damage is negated (`correctionPaths`, `correctionBoundary`).
+
+[Online personal rights interpretation, Article 9, 2020 revision](https://jst.jl.gov.cn/xwdt/ztzl/wafsswnl/202206/t20220601_1517502.html) concerns online publication by users or providers relying on specified official documents or public exercises of authority. Items 1 and 2 address discrepancies and misleading edits. Items 3 and 4 require a public correction of the source, among other conditions. An individual's objection does not establish a public source correction. Injury to personal rights and a corresponding request are also required. Article 9 alone does not establish monetary liability under Article 69.
+
+### Retesting the three rows
+
+The original rows leave five findings open. These are inaccuracy, incompleteness, breach, prior lawful disclosure of the disputed content itself and the combined scope and initial reasonableness assessment under item 1. With all five unknown, each quality claim stays open (`qualityWitnesses`). The comparisons below assume a qualifying defect, breach and all Article 69 conditions. Item 3 and guardian consent are outside this test.
+
+- R903 lacks consent. A new, unpublished association cannot inherit the source's item 2 candidate under the same-content test (`quality903`). In the [Beijing Internet Court directorship case](https://www.thepaper.cn/newsDetail_forward_25626308), true disclosures could remain. The false association required correction. Action during proceedings did not preclude compensation. Reputation and special credit rules also figured, so the award cannot be attributed wholly to Article 69.
+- R967 includes consent. For unpublished output the expansive reading still depends on scope and initial reasonableness under item 1 (`quality967`). The [Hechi credit case](https://www.thepaper.cn/newsDetail_forward_34772150) examined authorization and true arrears separately. The records were not public. The [Minquan guarantee case](https://hnsqzy.hncourt.gov.cn/public/detail.php?id=20567) supported removal of an adverse record after failure to report release from liability. The cases respectively test authorization and omitted updates.
+- R983 has significant impact. Assume the output itself was lawfully disclosed. Changing consent to unknown moves payment after priority under the expansive reading from negative to open, leaving the quality claim intact (`quality983`). Li tests significant impact but establishes no false output. Significant impact alone does not establish damage.
+
+### When can payment change?
+
+If the exemption concerns only permission to use, or the same breach defeats reasonableness, the established quality claim still triggers payment. An expansive reading extends preliminary exemption to quality. It tests identity of the disclosed content under item 2 or consent, scope and initial reasonableness under item 1. Only then can contrary instructions attach to one claim (`noCommonAnswer`, `qualityConflict`). Giving the defence priority is an additional step (`qualityPriority`, `qualityDifference`). A wider alternative transfers the source exemption even to a new association and can change the result (`sourceTransfer`). Scope and priority remain interpretive hypotheses.
+
+The Liang case account distinguishes public sources from misattribution, care and damage. The conduct predates the PIPL. [Beijing Internet Court briefing, case 6](https://xinwen.bjd.com.cn/content/s65425db2e4b0a9019c75fba8.html) recognizes infringement through confusing misuse of public information. An [unofficial trial judgment transcript](https://zh.wikisource.org/wiki/北京互联网法院（2021）京0491民初45024号民事判决书), （2021）京0491民初45024号, distinguishes purpose and method from errors in lawyer Wang's firm and case count. The closing list of provisions does not cite Articles 8 and 69 directly. Details await an official text. Neither case establishes a complete row.
+
 ## Case calibration
 
 - Guangzhou Internet Court, [Li v D](https://m.thepaper.cn/newsDetail_forward_24315887), affirmed on appeal, RMB 800. Only R915 matches public professional details, excess scope, significant impact and no consent (`liProjection`). Provision to another handler also raises Article 23.

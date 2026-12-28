@@ -10,8 +10,8 @@
       "topic_class": "obligation_or_ambiguity_gap",
       "priority": "standard",
       "title_zh": "已公开个人信息再利用时，合理处理免责与侵害致损的赔偿责任如何衔接？",
-      "summary_zh": "第1036条第2项若排除同一请求所涉全部侵害，或足以证明无过错，就不能同时保留第69条第1款的侵害和举证失败认定。只假设实体无过错，仍可能举证失败。独立抗辩可与初步请求并存，其优先效力另需依据。",
-      "counterexample_zh": "假设平台合理转载合法公开的名单，无明确拒绝、重大影响或重大利益侵害，未取得同意。再假设对同一转载认定侵害、损害和因果成立，平台未能证明无过错。两项初步指令若均作终局结论即相反。只排除欠缺处理基础时，仍须查明何种其他侵害可支持同一请求。未核实有裁判同时认定全部条件。",
+      "summary_zh": "合法公开的记录被错联到同名者时，来源的使用权限与输出的信息质量须分别判断。若第8条质量义务违反且第69条赔偿要件齐备，仅限使用权限的免责不排除给付。若把初步免责扩至质量，还要说明是否覆盖该输出及为何优先。",
+      "counterexample_zh": "假设平台合理使用两条合法公开的记录，未获同意，无明确拒绝、重大影响或重大利益侵害。平台新添的同一人归属错误且未公开。再假定违反质量义务、侵害、损害和因果成立，处理者未能证明无过错。限定免责对象时保留给付。若直接移用来源免责，两条终局指令相反。未核实有裁判同时确认上述全部条件。",
       "quote": "处理个人信息侵害个人信息权益造成损害，个人信息处理者不能证明自己没有过错的，应当承担损害赔偿等侵权责任。",
       "lean_file": "CnLaw/Findings/PublicInformationLiability.lean",
       "lean_theorems": [
@@ -27,11 +27,20 @@
         "CnLaw.Findings.PublicInformationLiability.roleDifference",
         "CnLaw.Findings.PublicInformationLiability.test903",
         "CnLaw.Findings.PublicInformationLiability.test967",
-        "CnLaw.Findings.PublicInformationLiability.test983"
+        "CnLaw.Findings.PublicInformationLiability.test983",
+        "CnLaw.Findings.PublicInformationLiability.qualityClaim_iff",
+        "CnLaw.Findings.PublicInformationLiability.qualityConflict",
+        "CnLaw.Findings.PublicInformationLiability.qualityPriority",
+        "CnLaw.Findings.PublicInformationLiability.sourceTransfer",
+        "CnLaw.Findings.PublicInformationLiability.quality903",
+        "CnLaw.Findings.PublicInformationLiability.quality967",
+        "CnLaw.Findings.PublicInformationLiability.quality983",
+        "CnLaw.Findings.PublicInformationLiability.qualityWitnesses",
+        "CnLaw.Findings.PublicInformationLiability.qualityDifference"
       ],
       "target_citation": "《中华人民共和国民法典》第1036条第2项",
       "official_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html",
-      "summary_en": "Justification covering the entire allegation or sufficient proof of no fault contradicts the original findings. Actual absence of fault can coexist with failed proof. A defence can coexist with a prima facie claim. Its priority requires separate support."
+      "summary_en": "Lawful use of two public records does not establish disclosure of a new link between them. Where a quality breach satisfies Article 69, permission alone leaves payment intact. Extending the exemption to the output and giving it priority are separate hypotheses."
     }
   ],
   "proof_links": []

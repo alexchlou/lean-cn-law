@@ -7,8 +7,8 @@ import CnLawNational.S.Economic.S064
 # 公开个人信息的再利用与损害赔偿
 
 限自 2021 年 11 月 1 日起两法共同适用的处理，同一自然人、处理者、行为、
-时点、损害及请求。仅检验《民法典》第 1036 条第 2 项与《个人信息保护法》
-第 69 条第 1 款在赔偿问题上的交集。其他独立处理事由已排除。
+时点、损害及请求。主要检验《民法典》第 1036 条第 2 项与《个人信息保护法》
+第 69 条第 1 款在赔偿问题上的交集。文末另核第 1 项。其他独立处理事由已排除。
 每条只给出一个方向的约束。免责候选和赔偿触发都需要外部认定，
 把两者各自当作终局指令是待检验的假设。
 -/
@@ -98,8 +98,8 @@ def compatible {K : Type} (x y : K) (immune liable : FactStatus) : Prop :=
   ∃ pay : K → Bool, (immune = .established → pay x = false) ∧
     (liable = .established → pay y = true)
 
-theorem incompatible_iff {K : Type} [DecidableEq K] (x y : K) (r : Reading) (f : Facts) :
-    ¬ compatible x y (candidate r f) (damages f) ↔ x = y ∧ opposed r f := by
+theorem noCommonAnswer {K : Type} [DecidableEq K] (x y : K) (e d : FactStatus) :
+    ¬ compatible x y e d ↔ x = y ∧ e = .established ∧ d = .established := by
   constructor
   · intro h
     refine ⟨?_, ?_, ?_⟩
@@ -114,6 +114,10 @@ theorem incompatible_iff {K : Type} [DecidableEq K] (x y : K) (r : Reading) (f :
       exact h ⟨fun _ => false, fun _ => rfl, fun e => (hn e).elim⟩
   · rintro ⟨rfl, he, hd⟩ ⟨pay, a, b⟩
     exact Bool.false_ne_true ((a he).symm.trans (b hd))
+
+theorem incompatible_iff {K : Type} [DecidableEq K] (x y : K) (r : Reading) (f : Facts) :
+    ¬ compatible x y (candidate r f) (damages f) ↔ x = y ∧ opposed r f := by
+  exact noCommonAnswer x y _ _
 
 theorem opposed_iff (r : Reading) (f : Facts) :
     opposed r f ↔ opposed .separate f ∧ extra r f = .established := by
@@ -410,5 +414,191 @@ theorem roleDifference : Interpretation.DisagreeOn
     (fun f => survives (.noFault true) f true) := by
   exact ⟨row true false false, rfl, Or.inl
     ⟨(test903.1.2.2.1 true).mpr rfl, test903.1.2.2.2.1 true⟩⟩
+
+/-! ## 已公开的原始记录与加工后的信息质量
+
+限于不准确或不完整这一类指摘。原 f 的公开性、初评合理性针对来源和使用，
+侵害、损害、因果及举证结果则必须都针对所争输出的质量。原行不提供下列
+五项新事实。尤其不能由两条记录均公开推出二者属于同一人这一关联也已公开。 -/
+
+open CnLaw.Generated.CivilCodePersonality CnLawNational.S.Economic.S064 in
+theorem correctionPaths :
+    sec_1037.live "1" ∧ s_8.live "1" ∧ s_46.live "1" ∧ s_46.live "2" := by decide
+
+structure Quality where
+  inaccurate : FactStatus
+  incomplete : FactStatus
+  breach : FactStatus        -- 独立评价第 8 条义务违反，不从错误自动推断
+  outputPublic : FactStatus  -- 所争内容或归属关系本身已合法公开
+  itemOne : FactStatus       -- 本人同意范围内实施且初评合理，另核有效同意
+  deriving DecidableEq, Repr
+
+def defect (q : Quality) := q.inaccurate.or q.incomplete
+
+/-- 第 46 条第 1 款的请求权路径。发现缺陷与已提出请求分开，
+第 2 款的核实及及时更正、补充义务另审。 -/
+def correctionRight (q : Quality) (discovered : FactStatus) :=
+  (defect q).and discovered
+
+/-- 只筛本专题的第 8 条质量致损路径。复用第 69 条的原有四项认定。 -/
+def qualityClaim (f : Facts) (q : Quality) :=
+  ((defect q).and q.breach).and (damages f)
+
+theorem qualityClaim_iff (f : Facts) (q : Quality) :
+    qualityClaim f q = .established ↔
+      (q.inaccurate = .established ∨ q.incomplete = .established) ∧
+      q.breach = .established ∧ f.infringement = .established ∧
+      f.damage = .established ∧ f.causation = .established ∧ f.noFaultShown = .negated := by
+  simp only [qualityClaim, defect, FactStatus.and_eq_established_iff,
+    FactStatus.or_eq_established_iff, damages_iff, and_assoc]
+
+/-- 请求更正不以赔偿要件齐备为条件。 -/
+theorem correctionBoundary (f : Facts) (q : Quality) (h : defect q = .established) :
+    correctionRight q .established = .established ∧
+    qualityClaim { f with damage := .negated } q = .negated ∧
+    qualityClaim { f with infringement := .negated } q = .negated := by
+  simp [correctionRight, qualityClaim, h, damages, article69Paragraph1_negated_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.and_established]
+
+/-- 逐项撤去质量义务违反、因果或举证失败的认定。 -/
+theorem qualityUncertainty (f : Facts) (q : Quality)
+    (h : qualityClaim f q = .established) :
+    qualityClaim f { q with breach := .undetermined } = .undetermined ∧
+    qualityClaim { f with causation := .undetermined } q = .undetermined ∧
+    qualityClaim { f with noFaultShown := .established } q = .undetermined ∧
+    qualityClaim { f with noFaultShown := .undetermined } q = .undetermined := by
+  rw [qualityClaim, FactStatus.and_eq_established_iff, FactStatus.and_eq_established_iff] at h
+  obtain ⟨⟨hd, hb⟩, h69⟩ := h
+  have hq : defect { q with breach := .undetermined } = .established := hd
+  obtain ⟨hi, hx, hc, hn⟩ := (damages_iff f).mp h69
+  simp only [qualityClaim, hq, hd, hb, h69]
+  simp [damages, hi, hx, hc, hn, article69Paragraph1, FactStatus.and, FactStatus.not]
+
+/-- 争议输出的两个初步依据。试验性要求第 2 项所涉信息同一，
+只考察本人同意和第 2 项，第 3 项另审。
+初评未吸收本次质量评价。 -/
+def outputGround (f : Facts) (q : Quality) :=
+  ((candidate .aligned f).and q.outputPublic).or (f.consent.and q.itemOne)
+
+/-- 限于使用权限、把质量纳入合理性、将初评扩至质量三种解释。
+第一种下免责不及质量请求，第二种假设同一输出的质量违法排除合理性。
+第三种故意保留相反指令供检验。 -/
+inductive Reach where
+  | useOnly | integrated | blanket
+  deriving DecidableEq, Repr
+
+def qualityShield (r : Reach) (f : Facts) (q : Quality) : FactStatus :=
+  match r with
+  | .useOnly => .negated
+  | .integrated => (outputGround f q).and q.breach.not
+  | .blanket => outputGround f q
+
+/-- 若给抗辩优先效力，观察本项给付指令。未定不作抗辩失败处理。 -/
+def qualityPayment (r : Reach) (f : Facts) (q : Quality) :=
+  afterDefence (qualityShield r f q) (qualityClaim f q)
+
+/-- 先不假设优先。异项指摘可以分别作答。同一质量请求上，只有扩张
+读法、至少一个初步依据、质量致损路径三者同时成立才无共同答案。 -/
+theorem qualityConflict (r : Reach) (f : Facts) (q : Quality) :
+    compatible false true (outputGround f q) (qualityClaim f q) ∧
+    (¬ compatible true true (qualityShield r f q) (qualityClaim f q) ↔
+      r = .blanket ∧
+      ((candidate .aligned f = .established ∧ q.outputPublic = .established) ∨
+       (f.consent = .established ∧ q.itemOne = .established)) ∧
+      qualityClaim f q = .established) := by
+  refine ⟨⟨id, fun _ => rfl, fun _ => rfl⟩, ?_⟩
+  rw [noCommonAnswer]
+  cases r <;> simp [qualityShield, outputGround, FactStatus.and_eq_established_iff,
+    FactStatus.or_eq_established_iff, FactStatus.not_eq_established_iff, qualityClaim_iff]
+  grind
+
+theorem qualityPriority (f : Facts) (q : Quality) (h : qualityClaim f q = .established) :
+    qualityPayment .useOnly f q = .established ∧
+    qualityPayment .integrated f q = .established ∧
+    qualityPayment .blanket f q = (outputGround f q).not := by
+  have hb := ((qualityClaim_iff _ _).mp h).2.1
+  simp [qualityPayment, qualityShield, afterDefence, h, hb, FactStatus.not,
+    FactStatus.and_negated, FactStatus.and_established]
+
+/-- 对照更宽的解释，不要求加工后的归属本身已公开。
+若把原来源免责直接移用到质量请求，再赋予优先效力，结果相反。
+这一步是附加假设，不能由来源公开推出。 -/
+theorem sourceTransfer (f : Facts) (q : Quality) (he : candidate .aligned f = .established)
+    (hc : qualityClaim f q = .established) (hp : q.outputPublic = .negated)
+    (hi : f.consent.and q.itemOne = .negated) :
+    qualityPayment .blanket f q = .established ∧
+    ¬ compatible true true (candidate .aligned f) (qualityClaim f q) ∧
+    afterDefence (candidate .aligned f) (qualityClaim f q) = .negated := by
+  rw [(qualityPriority _ _ hc).2.2, noCommonAnswer, outputGround, he, hc, hp, hi]
+  decide
+
+/-- R903 未获同意。两条公开记录新生成的错联本身若未公开，
+即使扩张免责也挡不住本项给付。 -/
+theorem quality903 (q : Quality) :
+    let f := row true false false
+    outputGround f q = q.outputPublic ∧
+    (defect q = .established → q.breach = .established → q.outputPublic = .negated →
+      qualityPayment .blanket f q = .established) := by
+  have hg : outputGround (row true false false) q = q.outputPublic := by
+    change (FactStatus.established.and _).or (FactStatus.negated.and _) = _
+    rw [FactStatus.established_and, FactStatus.negated_and, FactStatus.or_negated]
+  refine ⟨hg, ?_⟩
+  intro hd hb hp
+  have h : qualityClaim (row true false false) q = .established := by
+    rw [qualityClaim, hd, hb]
+    rfl
+  rw [(qualityPriority _ _ h).2.2, hg, hp]
+  rfl
+
+/-- R967 和 R983 都不能由同意直接推出第 1 项。
+在认定所争内容未公开时，扩张读法仍须另查第 1 项。 -/
+theorem quality967 (q : Quality) (hp : q.outputPublic = .negated)
+    (h : qualityClaim (row true false true) q = .established) :
+    qualityPayment .blanket (row true false true) q = q.itemOne.not ∧
+    qualityPayment .integrated (row true false true) q = .established := by
+  refine ⟨?_, (qualityPriority _ _ h).2.1⟩
+  rw [(qualityPriority _ _ h).2.2, outputGround, hp, FactStatus.and_negated,
+    FactStatus.negated_or]
+  exact congrArg FactStatus.not (FactStatus.established_and _)
+
+/-- R983 的重大影响使同意不可省略。仅把同意改为待核时，
+质量致损证据不变。若归属本身也已公开，扩张抗辩的效果仍会改变。 -/
+theorem quality983 (q : Quality) (hp : q.outputPublic = .established)
+    (h : qualityClaim (row true true true) q = .established) :
+    let f := row true true true
+    let u := { f with consent := .undetermined }
+    qualityPayment .blanket f q = .negated ∧
+    qualityClaim u q = .established ∧ qualityPayment .blanket u q = .undetermined ∧
+    qualityPayment .integrated u q = .established := by
+  dsimp only
+  have hu : qualityClaim { row true true true with consent := .undetermined } q =
+      .established := h
+  refine ⟨?_, hu, ?_, (qualityPriority _ _ hu).2.1⟩
+  · rw [(qualityPriority _ _ h).2.2, outputGround, hp]
+    rfl
+  · rw [(qualityPriority _ _ hu).2.2, outputGround, hp]
+    cases hi : q.itemOne <;> rfl
+
+/-- 对任一原行，不补充质量事实时待核。另给一组遗漏更新的假设，
+显示同一行确有可区分的解释结果。 -/
+theorem qualityWitnesses (f : Facts) (h : opposed .aligned f) :
+    let unknown : Quality := ⟨.undetermined, .undetermined, .undetermined,
+      .undetermined, .undetermined⟩
+    let omission : Quality := ⟨.negated, .established, .established,
+      .established, .negated⟩
+    qualityClaim f unknown = .undetermined ∧ qualityClaim f omission = .established ∧
+    qualityPayment .useOnly f omission = .established ∧
+    qualityPayment .integrated f omission = .established ∧
+    qualityPayment .blanket f omission = .negated := by
+  dsimp only
+  simp only [qualityPayment, qualityShield, afterDefence, qualityClaim, outputGround, h.1, h.2]
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+theorem qualityDifference : Interpretation.DisagreeOn
+    (fun q => qualityClaim (row true false false) q = .established)
+    (fun q => qualityPayment .integrated (row true false false) q = .established)
+    (fun q => qualityPayment .blanket (row true false false) q = .established) := by
+  exact ⟨⟨.established, .negated, .established, .established, .negated⟩, rfl,
+    Or.inl ⟨rfl, by decide⟩⟩
 
 end CnLaw.Findings.PublicInformationLiability
