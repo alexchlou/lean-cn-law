@@ -1,3 +1,4 @@
+import CnLaw.Generated.CivilCommercial.CivilCodeTort
 import CnLaw.Generated.CivilCommercial.CivilCodePersonality
 import CnLaw.Semantics.Economic.PersonalInformation.PenaltyLiability
 import CnLawNational.S.Economic.S064
@@ -266,5 +267,148 @@ theorem independentEvidence (f : Facts) (h : missingConsent f = .established)
     ¬ opposed r { f with noFaultShown := .undetermined } := by
   exact ⟨h, by simp [opposed, damages_iff], by simp [opposed, damages_iff],
     by simp [opposed, damages_iff], by simp [opposed, damages_iff]⟩
+
+/-! ## 同一组认定能否保留？
+
+以下逐一假设对齐后的第 2 项候选已被采纳，只检验它对同一项指摘的效力。
+不从案件摘要补出采纳事实。违法性阻却在此作用于规范意义的侵害，
+不设第 69 条以外的独立要件。 -/
+
+open CnLaw.Generated.CivilCodeTort CnLawNational.S.Economic.S064 in
+theorem tortPaths : sec_1165.live "2" ∧ sec_1178.live "1" ∧ s_8.live "1" := by decide
+
+/-- 无过错解释拆为实体判断和举证效果。sufficient 表示采纳免责事实
+本身足以完成无过错证明。独立抗辩暂不决定优先次序。 -/
+inductive Role where
+  | justification
+  | noFault (sufficient : Bool)
+  | defence
+  deriving DecidableEq, Repr
+
+/-- 采纳候选后对既有认定的额外要求，不改写原记录。
+faultFree 为假设世界中确实无过错，与审理后的举证结果分开。 -/
+def requires (r : Role) (f : Facts) (faultFree : Bool) : FactStatus :=
+  match r with
+  | .justification => f.infringement.not
+  | .noFault sufficient =>
+    if sufficient then (FactStatus.ofBool faultFree).and f.noFaultShown
+    else FactStatus.ofBool faultFree
+  | .defence => .established
+
+def survives (r : Role) (f : Facts) (faultFree : Bool) : Prop :=
+  opposed .aligned f ∧ requires r f faultFree = .established
+
+/-- 保持原来的侵害与举证认定。两种强约束各自排除全部对立。
+只作实体判断时，确实无过错与未证成无过错可以并存。 -/
+theorem survives_iff (r : Role) (f : Facts) (free : Bool) :
+    survives r f free ↔ opposed .aligned f ∧
+      (r = .defence ∨ (r = .noFault false ∧ free = true)) := by
+  unfold survives
+  apply and_congr_right
+  intro h
+  obtain ⟨hi, _, _, hn⟩ := (damages_iff f).mp h.2
+  cases r with
+  | justification => simp [requires, hi, FactStatus.not]
+  | noFault s => cases s <;> cases free <;> simp [requires, hn, FactStatus.ofBool, FactStatus.and]
+  | defence => simp [requires]
+
+/-- 只有分别改变相应认定才能与强解释相容。无过错举证成功后，
+原第 69 条模型保持未定，不能据此反推第 1036 条适用。 -/
+theorem reassess (f : Facts) (h : opposed .aligned f) :
+    let j := { f with infringement := .negated }
+    let p := { f with noFaultShown := .established }
+    (candidate .aligned j = .established ∧ requires .justification j false = .established ∧
+      damages j = .negated) ∧
+    (candidate .aligned p = .established ∧ requires (.noFault true) p true = .established ∧
+      damages p = .undetermined) := by
+  obtain ⟨hi, hd, hc, hn⟩ := (damages_iff f).mp h.2
+  refine ⟨⟨h.1, rfl, ?_⟩, h.1, rfl, proofBoundary _ hi hd hc (by intro hneg; cases hneg)⟩
+  dsimp [damages]
+  rw [hd, hc, hn]
+  rfl
+
+/-- 只阻却“欠缺处理基础”这一项指摘时，另有侵害（如违反质量义务
+并构成权益侵害）能否独立支撑原结论？两项须穷尽本请求的侵害评价。 -/
+theorem limitedJustification (f : Facts) (basisWrong otherWrong : FactStatus)
+    (hs : f.infringement = basisWrong.or otherWrong) (hb : basisWrong = .negated) :
+    opposed .aligned f ↔ candidate .aligned f = .established ∧
+      otherWrong = .established ∧ f.damage = .established ∧
+      f.causation = .established ∧ f.noFaultShown = .negated := by
+  simp [opposed, damages_iff, hs, hb, FactStatus.or_eq_established_iff]
+
+/-- 另作优先假设。只计算抗辩过滤后仍有效的给付指令，
+不把原第 69 条未触发解释为终局不赔。 -/
+def afterDefence (e d : FactStatus) : FactStatus := e.not.and d
+
+theorem priorityBoundary (e d : FactStatus) :
+    (afterDefence e d = .established ↔ e = .negated ∧ d = .established) ∧
+    (afterDefence e d = .negated ↔ e = .established ∨ d = .negated) ∧
+    (d = .established → afterDefence e d = e.not) := by
+  cases e <;> cases d <;> decide
+
+/-- 抗辩优先使同一请求可满足。若两项起初均触发，
+保留免责指令后唯一可选的是不赔。 -/
+theorem defenceResult {K : Type} (k : K) (e d : FactStatus) :
+    compatible k k e (afterDefence e d) ∧
+    (e = .established → d = .established → ∀ pay : K → Bool,
+      ((e = .established → pay k = false) ∧
+       (afterDefence e d = .established → pay k = true)) ↔ pay k = false) := by
+  have ht := (priorityBoundary e d).1
+  constructor
+  · refine ⟨fun _ => decide (e = .negated), ?_, ?_⟩
+    · intro he
+      simp [he]
+    · intro hd
+      simp [(ht.mp hd).1]
+  · intro he _ pay
+    simp [he, afterDefence, FactStatus.not, FactStatus.negated_and]
+
+/-- 逐行核对同一给付请求。先检验原指令不相容，再检验四种约束，
+最后另加抗辩优先。对三行以外的输入也适用。 -/
+def roleTest (f : Facts) : Prop :=
+  ¬ compatible () () (candidate .aligned f) (damages f) ∧
+  (∀ free, ¬ survives .justification f free) ∧
+  (∀ free, survives (.noFault false) f free ↔ free = true) ∧
+  (∀ free, ¬ survives (.noFault true) f free) ∧
+  (∀ free, survives .defence f free) ∧
+  afterDefence (candidate .aligned f) (damages f) = .negated
+
+theorem roleTest_iff (f : Facts) : roleTest f ↔ opposed .aligned f := by
+  constructor
+  · intro h
+    exact ((incompatible_iff () () .aligned f).mp h.1).2
+  · intro h
+    refine ⟨(incompatible_iff _ _ _ _).mpr ⟨rfl, h⟩, ?_, ?_, ?_, ?_, ?_⟩
+    all_goals simp [survives_iff, h, h.1, afterDefence, FactStatus.not, FactStatus.and]
+
+/-- R903 只能依公开路径。把重大影响改为有，即落入 R919。 -/
+theorem test903 :
+    roleTest (row true false false) ∧ publicBasis (row true false false) = .established ∧
+    ¬ roleTest (row true true false) := by
+  simp only [roleTest_iff, row, (familyCriteria _ _ _).2.2]
+  decide
+
+/-- R967 两个基础并存。拿掉有效同意，仍是 R903。 -/
+theorem test967 :
+    roleTest (row true false true) ∧ publicBasis (row true false true) = .established ∧
+    roleTest { row true false true with consent := .negated } := by
+  exact ⟨(roleTest_iff _).mpr ⟨rfl, rfl⟩, rfl, test903.1⟩
+
+/-- R983 不能单凭公开免同意。未取得同意和同意待核的效果不同。 -/
+theorem test983 :
+    let f := row true true true
+    roleTest f ∧ publicBasis f = .negated ∧
+    candidate .aligned { f with consent := .negated } = .negated ∧
+    candidate .aligned { f with consent := .undetermined } = .undetermined ∧
+    afterDefence (candidate .aligned { f with consent := .undetermined })
+      (damages f) = .undetermined := by
+  exact ⟨(roleTest_iff _).mpr ⟨rfl, rfl⟩, rfl, rfl, rfl, rfl⟩
+
+theorem roleDifference : Interpretation.DisagreeOn
+    (fun f => candidate .aligned f = .established)
+    (fun f => survives (.noFault false) f true)
+    (fun f => survives (.noFault true) f true) := by
+  exact ⟨row true false false, rfl, Or.inl
+    ⟨(test903.1.2.2.1 true).mpr rfl, test903.1.2.2.2.1 true⟩⟩
 
 end CnLaw.Findings.PublicInformationLiability

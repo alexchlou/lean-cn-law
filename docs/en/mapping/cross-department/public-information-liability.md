@@ -4,7 +4,7 @@ Module CnLaw.Findings.PublicInformationLiability, namespace CnLaw.Findings.Publi
 
 [Lean source](../../../../CnLaw/Findings/PublicInformationLiability.lean) · [Review candidate](../../../../data/defect_findings/public-information-liability.json) · [中文](../../../mapping/cross-department/public-information-liability.md)
 
-Does permission to reuse a public list also excuse an erroneous association? Fix the individual, handler, data, act, time, harm and claim. A conclusion on collection and one on inaccurate display can address different questions. Treating a preliminary exemption and a liability trigger as final instructions can preclude a common answer only for the same question (`incompatible_iff`). The experiment assigns no priority.
+Does permission to reuse a public list also excuse an erroneous association? Fix the individual, handler, data, act, time, harm and claim. A conclusion on collection and one on inaccurate display can address different questions. Treating a preliminary exemption and a liability trigger as final instructions can preclude a common answer only for the same question (`incompatible_iff`). We first test both instructions together, then examine a separate defence priority assumption.
 
 ## Sources and scope
 
@@ -29,6 +29,38 @@ Assume lawful public disclosure, preliminary civil reasonableness, no express re
 | R983 | Yes | Yes | Yes | Remains. Mai involved unauthorized use outside scope. Even with consent, the infringement needs independent support. |
 
 `completeFamily` characterizes the initial set. `opposed_iff`, `familyCriteria`, `eightRows` and `interpretiveDifference` compare separate assessment, a consent check for significant impact, requiring consent or a public basis, and additionally requiring reasonable public scope. These retain 8, 6, 5 and 3 rows for item 2. The final three still assume infringement. If exemption excludes that infringement for the same claim, no opposition survives (`survivor`, `exclusionSuffices`). That premise requires legal review.
+
+## When do the three remaining rows survive?
+
+**For item 2 the strongest support concerns infringement where the complaint is reuse without consent.** A handler may plead an exemption and the court may on that basis find no such infringement. Public availability alone does not show due care in every respect. The materials do not establish a general priority over an otherwise complete damages claim.
+
+Keep the recorded findings fixed. Assume the court accepts the aligned candidate under item 2. “Yes” means the interpretation can accommodate the input (`survives_iff`, `roleTest_iff`). Treating both instructions as final still yields no common answer in any of the three rows.
+
+| Row | Justification covering all allegations | Substantive absence of fault alone | Sufficient proof of no fault | Defence and prima facie claim | Assuming defence priority |
+|---|---|---|---|---|---|
+| [R903](#r903) | No | If actually faultless | No | Yes | No payment |
+| [R967](#r967) | No | If actually faultless | No | Yes | No payment |
+| [R983](#r983) | No | If actually faultless | No | Yes | No payment |
+
+1. **Justification.** If the allegation exhausts the dispute, justification excludes infringement in the normative sense under Article 69. The rows assume infringement. If justification addresses only the lack of a processing basis and there is one other possible infringement, that other ground is decisive (`limitedJustification`). Check the Article 8 quality duty separately. This reading adds no separate wrongfulness element to Article 69.
+2. **Absence of fault.** Distinguish actual absence of fault from successful proof under Civil Code Article 1165(2) and PIPL Article 69(1). A faultless handler may fail to prove it. The extra assumption that the accepted circumstances suffice as proof contradicts the recorded failure (`roleDifference`). Replacing the infringement finding with its negation makes the existing trigger negative. Replacing failed proof with successful proof leaves it undetermined (`reassess`). Compare [Liu, overseas orders](https://yzsfy.hncourt.gov.cn/public/detail.php?id=8413), where proof failed, with Xue. Neither shows automatic due care in public reuse.
+3. **Independent defence.** Civil Code Article 1178 directs courts to exemption rules without specifying this sequence (statutory anchors in `tortPaths`). A defence that leaves infringement and proof intact permits the original inputs. Giving it priority separately filters the payment instruction. Where Article 69 triggers, an established, rejected or uncertain defence respectively means no payment, payment or an open result for this claim (`priorityBoundary`, `defenceResult`).
+
+The [facial recognition interpretation](https://www.court.gov.cn/zixun/xiangqing/315851.html) (Fa Shi [2021] 15, effective 1 August 2021), Article 5(4), covers reasonable processing within consent. Article 6(2) and (3) assign the handler proof of the facts supporting compliance and exemption separately. The interpretation concerns facial recognition technology. Article 5 does not specifically list reasonable reuse of public information. Separate proof does not establish general priority. The [SPC opinion on AI disputes](https://www.court.gov.cn/zixun/xiangqing/511101.html) (Fa Fa [2026] 10, published 7 September 2026), point 6, generally finds no infringement for qualifying reuse in model training and preserves the significant-impact consent requirement. It is guidance specific to that context.
+
+### R903
+
+Only the public route is available. Changing impact to significant gives R919 (`test903`). Yang found no infringement before refusal without expressly ruling out significant impact. In [Yi, case 6](https://www.thepaper.cn/newsDetail_forward_10804516), Suzhou Intermediate Court found initial republication reasonable and awarded damages for later failure to delete promptly. This pre-PIPL comparison tests timing only. The later infringement cannot be attributed to initial use.
+
+### R967
+
+Both routes are available. Removing consent leaves R903 (`test967`). In [Wang, credit reporting, case 4](https://m.thepaper.cn/newsDetail_forward_19541224), （2021）浙0192民初5426号, Hangzhou Internet Court examined authority to query, written authorization to report arrears and the regulatory basis, finding no infringement. This tests the scope of authorization only. Public disclosure was not established. For R967 and R983 check item 1 of Article 1036 separately. Consent alone does not settle scope and reasonableness.
+
+### R983
+
+Significant impact closes the public route without consent. Absent consent defeats the candidate. Unknown consent leaves both the candidate and payment after priority open (`test983`). Li found significant impact but also excess scope and lack of consent for this use. [Guiding Case 266](https://www.court.gov.cn/zixun/xiangqing/474491.html) examined contractual necessity, minimal impact and notice with reference to PIPL principles. It establishes neither significant impact under Article 27 nor consent for this row.
+
+The three rows use binary inputs. With unknowns five combinations survive the last check. The additional two have no significant impact with consent unknown, or valid consent with impact unknown (`familyCriteria`). They add no verified cases.
 
 ## Case calibration
 
