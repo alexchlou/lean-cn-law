@@ -10,7 +10,7 @@
       "topic_class": "obligation_or_ambiguity_gap",
       "priority": "standard",
       "title_zh": "已公开个人信息再利用时，合理处理免责与侵害致损的赔偿责任如何衔接？",
-      "summary_zh": "合法再利用公开记录不能单独免除错联责任。若同一核验遗漏既用来判断第8条违反又是第69条的过错争点，额外要求个人证明遗漏会在审结仍不明时改变给付。独占日志不等于无正当理由拒交。",
+      "summary_zh": "合法再利用公开记录不能单独免除错联责任。同一核验遗漏是否需个人另证，会改变审结不明时的给付。记录缺项、拒交和为妨碍使用而毁损各有条件。即使没有举证妨碍，处理者仍可能未能证明无过错。",
       "counterexample_zh": "假设合理使用合法公开信息，无同意、明确拒绝、重大影响或重大利益侵害。平台新增错误关联，个人已证明错联、侵害、损害和因果。平台独占匹配和核验记录，审结仍不能查明是否尽责。不再要求个人证明同一过错时触发赔偿，另要个人证明遗漏时不触发。直接沿用来源免责又会出现相反指令。未核实有裁判同时确认全部条件。",
       "quote": "处理个人信息侵害个人信息权益造成损害，个人信息处理者不能证明自己没有过错的，应当承担损害赔偿等侵权责任。",
       "lean_file": "CnLaw/Findings/PublicInformationLiability.lean",
@@ -57,11 +57,25 @@
         "CnLaw.Findings.PublicInformationLiability.omissionFromRecord",
         "CnLaw.Findings.PublicInformationLiability.distinctInferences",
         "CnLaw.Findings.PublicInformationLiability.threeRecordTests",
-        "CnLaw.Findings.PublicInformationLiability.allocationDifference"
+        "CnLaw.Findings.PublicInformationLiability.allocationDifference",
+        "CnLaw.Findings.PublicInformationLiability.creationGap",
+        "CnLaw.Findings.PublicInformationLiability.storageGap",
+        "CnLaw.Findings.PublicInformationLiability.ongoingLog",
+        "CnLaw.Findings.PublicInformationLiability.refusalConditions",
+        "CnLaw.Findings.PublicInformationLiability.destructionConditions",
+        "CnLaw.Findings.PublicInformationLiability.noLog",
+        "CnLaw.Findings.PublicInformationLiability.accidentalLoss",
+        "CnLaw.Findings.PublicInformationLiability.logLinkBoundary",
+        "CnLaw.Findings.PublicInformationLiability.logClaim_iff",
+        "CnLaw.Findings.PublicInformationLiability.logClaimNegative",
+        "CnLaw.Findings.PublicInformationLiability.noLogClaim",
+        "CnLaw.Findings.PublicInformationLiability.lossAndFault",
+        "CnLaw.Findings.PublicInformationLiability.twoDates",
+        "CnLaw.Findings.PublicInformationLiability.threeLogTests"
       ],
       "target_citation": "《中华人民共和国民法典》第1036条第2项",
       "official_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html",
-      "summary_en": "Lawful reuse alone cannot excuse misattribution. If the same missed check defines breach and fault, requiring the individual to prove it separately changes payment when care remains unresolved. Exclusive control alone does not establish unjustified refusal."
+      "summary_en": "Lawful reuse alone cannot excuse misattribution. Requiring separate proof of the same missed check can change payment when care remains unresolved. A record gap, refusal and deliberate impairment have distinct conditions. Proof of no fault may fail even without obstruction."
     }
   ],
   "proof_links": []

@@ -127,6 +127,30 @@ Articles 14 and 99 of the [civil evidence provisions](https://www.court.gov.cn/z
 
 In the [Shanghai No. 1 Intermediate Court Liu case](https://www.a-court.gov.cn/xxfb/no1court_412/docs/202212/d_3897028.html), a privacy policy listing alone did not establish actual collection in an access dispute. The directorship case examined the namesake risk and the platform's evidence of checks. In Xue, the platform used logs to contest causation separately from showing diligence. In [Guiding Case 279](https://www.court.gov.cn/shenpan/xiangqing/490521.html), partial preservation and obstruction including a power cut after a warning informed the inference of installation on the remaining computers. This software copyright case illustrates discretion only. None of these accounts resolves the precise allocation question here.
 
+## Does a missing verification log establish obstruction?
+
+Identify the specific electronic record. It may never have existed, may have been lost or may remain within the platform’s control. Where control is disputed, Evidence Art. 45(2) calls for a contextual assessment. A retention duty, creation and ability to produce require separate findings. See the [commentary on production orders hosted by the SPC](https://cicc.court.gov.cn/html/1/218/149/164/1565.html) for background.
+
+### Which record was required?
+
+The [impact assessment model](../../../../CnLaw/Semantics/Economic/PersonalInformation/ImpactAssessment.lean) checks all five grounds in PIPL Art. 55. Any one triggers prior assessment and documentation. Reusing public sources differs from disclosing information. For programmatic matching, check the analysis, evaluation and decision under Art. 73(2). Art. 56(2) sets a three-year minimum for each of the assessment report and the processing record. It does not list mandatory fields for every match. Test whether the log supplies necessary processing information with no equivalent record elsewhere. Assess the report separately.
+
+- **Never created.** Count a creation gap only if the activity qualifies and the content is indispensable. Do not count interrupted storage again. A file that never existed could neither be withheld nor destroyed. Uncertainty over creation cannot establish obstruction on its own (`creationGap`, `noLog`).
+- **Created and lost.** Given a verified starting point and the same scope conditions, interrupted retention before the third anniversary falls short. Ongoing storage below three years awaits review. Meeting the minimum says nothing about permission to erase. Separate unknown duration from uncertain creation (`storageGap`, `ongoingLog`).
+
+### When did the platform control the evidence?
+
+- **At refusal.** Art. 95 requires control at that time, unjustified refusal and a specific adverse-content assertion by the party bearing proof on the issue (`refusalConditions`). Prior possession alone does not establish control over a record already lost with no usable copy. Later deletion does not erase an earlier refusal.
+- **At impairment.** Within a production proceeding, apply the document rules to electronic evidence under Art. 99. Art. 48(2) and Civil Procedure Interpretation Art. 113 address control and possession at the act, purpose to obstruct use, destruction or another act rendering the record unusable, and the specific fact asserted. A court may accept that fact. Distinguish unresolved purpose from a finding of no such purpose. Both powers may coexist, even after the retention minimum (`accidentalLoss`, `destructionConditions`, `twoDates`). Sanctions require separate review.
+
+Both routes target the same misattribution. Under Art. 95 the court must accept the asserted content and the content must suffice to establish the link. Under Art. 48(2) check actual acceptance of the fact. The test permits other evidence and assumes any single sufficient route works. It does not aggregate individually weak items (`logLinkBoundary`, `logClaim_iff`, `logClaimNegative`).
+
+For R903, R967 and R983 assume entrustment as an independent Art. 55 ground. If other evidence proves the wrong link, infringement, harm and causation, unresolved care at close can trigger Art. 69 without obstruction. If other evidence proves due care, a retention gap alone cannot trigger payment for that match. Refusal cannot automatically supply missing proof of the link or harm. This tests the allocation without duplicate proof for initial misattribution only. Separate harm from missing records remains outside scope (`noLogClaim`, `lossAndFault`, `threeLogTests`).
+
+### Case boundaries
+
+The [Beijing viewing-history commentary](https://www.thepaper.cn/newsDetail_forward_25717285) distinguishes links from video titles in an access dispute. In [Shanghai Financial Court (2025) Hu 74 Min Zhong 531](https://www.hshfy.sh.cn/shfy/web/flws_view.jsp?pa=adGFoPaOoMjAyNaOpu6Y3NMPx1tU1MzG6xSZ3c3hoPTIPdcssz), the depositor invoked Art. 95. The trial court accepted the retention explanation for missing footage. The appeal failed in light of account records and missing receipts. In [Tetra Pak (2024) SPC IP Civil Appeals 344 and 345](https://enipc.court.gov.cn/zh-cn/news/view-6342.html), the court applied Arts. 48(1) and 95 to infer a specific year after unjustified nonproduction under court orders. [SPC IP Sanction 1 of 2024](https://ipc.court.gov.cn/zh-cn/news/view-3224.html) concerns deletion of software during preservation and illustrates sanctions only. None determines which logs Art. 56 requires.
+
 ## Case calibration
 
 - Guangzhou Internet Court, [Li v D](https://m.thepaper.cn/newsDetail_forward_24315887), affirmed on appeal, RMB 800. Only R915 matches public professional details, excess scope, significant impact and no consent (`liProjection`). Provision to another handler also raises Article 23.

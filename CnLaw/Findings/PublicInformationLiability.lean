@@ -2,6 +2,7 @@ import CnLaw.Generated.CivilCommercial.CivilCodeTort
 import CnLaw.Generated.CivilCommercial.CivilCodePersonality
 import CnLaw.Semantics.Economic.PersonalInformation.PenaltyLiability
 import CnLawNational.S.Economic.S064
+import CnLaw.Semantics.Economic.PersonalInformation.ImpactAssessment
 import CnLaw.Semantics.Procedural.CivilProcedure.GeneralEvidenceRefusal
 
 /-!
@@ -993,5 +994,225 @@ theorem allocationDifference : Interpretation.DisagreeOn
     (fun f => proofTrigger .faultOnly f .established .unresolved = .established)
     (fun f => proofTrigger .separate f .established .unresolved = .established) := by
   exact ⟨_, (roleTest_iff _).mp test903.1, Or.inl ⟨threeRecordTests.1.1, by decide⟩⟩
+
+/-! ## 一份核验日志从未形成、保存中断或被拒交
+
+限同一次处理、同一份可特定的电子数据。分开核对处理情况记录的缺项、
+拒交时的控制、妨碍行为时的控制与持有。资料未载不代替法院认定。 -/
+
+open CnLaw.Semantics.PersonalInformation
+
+/-- made none 表示确认曾生成，保存经过不明。unknown 连是否生成也未查清。 -/
+inductive LogLife where
+  | never
+  | made (history : ImpactAssessment.History)
+  | unknown
+  deriving DecidableEq, Repr
+
+def formed : LogLife → FactStatus
+  | .never => .negated
+  | .made _ => .established
+  | .unknown => .undetermined
+
+/-- essential 表示这部分内容是本次处理必需的记录且无等效载体。
+只定位该缺项。未形成时不另计已生成后保存中断。 -/
+def logGaps (a : ImpactAssessment.Activity) (essential : FactStatus) (l : LogLife) :=
+  let duty := (ImpactAssessment.required.expected a).and essential
+  let interrupted := match l with
+    | .never => FactStatus.negated
+    | .made h => (ImpactAssessment.kept.expected h).not
+    | .unknown => .undetermined
+  (duty.and (formed l).not, duty.and interrupted)
+
+theorem creationGap (a : ImpactAssessment.Activity) (s : FactStatus) (l : LogLife) :
+    ((logGaps a s l).1 = .established ↔
+      ImpactAssessment.required.expected a = .established ∧ s = .established ∧ l = .never) ∧
+    ((logGaps a s l).1 = .negated ↔
+      ImpactAssessment.required.expected a = .negated ∨ s = .negated ∨
+        ∃ h, l = .made h) := by
+  cases l <;> simp [logGaps, formed, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.not]
+
+theorem storageGap (a : ImpactAssessment.Activity) (s : FactStatus) (l : LogLife) :
+    ((logGaps a s l).2 = .established ↔
+      ImpactAssessment.required.expected a = .established ∧ s = .established ∧
+      ∃ y, y < 3 ∧ l = .made (some (y, false))) ∧
+    ((logGaps a s l).2 = .negated ↔
+      ImpactAssessment.required.expected a = .negated ∨ s = .negated ∨ l = .never ∨
+      ∃ y b, 3 ≤ y ∧ l = .made (some (y, b))) := by
+  have aux (y : Nat) (b : Bool) := ImpactAssessment.anniversary y b
+  rcases l with _ | (_ | ⟨y,b⟩) | _ <;>
+    simp [logGaps, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+      FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff,
+      (aux _ _).1, (aux _ _).2.1, (ImpactAssessment.retention_term).2.2, and_assoc, or_assoc]
+  cases b <;> simp
+
+/-- 固定已委托处理，其他事由不作为触发前提。 -/
+def outsourced : ImpactAssessment.Activity :=
+  ⟨.negated, .negated, .established, .negated, .negated, .negated, .undetermined⟩
+
+theorem ongoingLog (y : Nat) (h : y < 3) :
+    logGaps outsourced .established (.made (some (y, true))) = (.negated, .undetermined) ∧
+    logGaps outsourced .established (.made none) = (.negated, .undetermined) ∧
+    logGaps outsourced .established .unknown = (.undetermined, .undetermined) := by
+  have hu := (ImpactAssessment.anniversary y true).2.2.mpr ⟨h, rfl⟩
+  simp only [logGaps, hu]
+  exact ⟨rfl,rfl,rfl⟩
+
+/-- 第 95 条。只查具体拒交当时，不以后来还能否找到文件回填。 -/
+def refusalPower (l : LogLife) (a : Allocation) (i : Issue) (e : RecordEvidence) :=
+  (formed l).and (mayInfer a i e)
+
+/-- 第 48 条第 2 款。限书证规则适用的情形。d 取妨碍行为发生时的事实，
+与拒交时点分开。这里只用第二分量，不借用第 1 款的拒交条件。 -/
+def destructionPower (l : LogLife) (d : DocumentProduction.Conduct) :=
+  (formed l).and (DocumentProduction.inference.expected d).2
+
+theorem refusalConditions (l : LogLife) (a : Allocation) (i : Issue) (e : RecordEvidence) :
+    (refusalPower l a i e = .established ↔
+      formed l = .established ∧ e.control = .established ∧ e.refused = .established ∧
+      e.justified = .negated ∧ individualBears a i = .established ∧ e.claimed = .established) ∧
+    (refusalPower l a i e = .negated ↔
+      formed l = .negated ∨ e.control = .negated ∨ e.refused = .negated ∨
+      e.justified = .established ∨ individualBears a i = .negated ∨ e.claimed = .negated) := by
+  simp only [refusalPower, mayInfer, GeneralEvidenceRefusal.generalInference,
+    FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff, and_self]
+
+theorem destructionConditions (l : LogLife) (d : DocumentProduction.Conduct) :
+    (destructionPower l d = .established ↔
+      formed l = .established ∧ d.controls = .established ∧ d.holds = .established ∧
+      d.obstructionPurpose = .established ∧
+      (d.destroyed = .established ∨ d.otherActMakingUnusable = .established) ∧
+      d.factClaim = .established) ∧
+    (destructionPower l d = .negated ↔
+      formed l = .negated ∨ d.controls = .negated ∨ d.holds = .negated ∨
+      d.obstructionPurpose = .negated ∨
+      (d.destroyed = .negated ∧ d.otherActMakingUnusable = .negated) ∨
+      d.factClaim = .negated) := by
+  simp only [destructionPower, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    (DocumentProduction.inference_iff d).2.2.1, (DocumentProduction.inference_iff d).2.2.2, and_self]
+
+/-- 未生成与未找到有别。即便负有记录义务，也不能拒交或毁掉从未存在的该份日志。 -/
+theorem noLog (e : RecordEvidence) (d : DocumentProduction.Conduct) (a : Allocation) (i : Issue) :
+    logGaps outsourced .established .never = (.established, .negated) ∧
+    refusalPower .never a i e = .negated ∧ destructionPower .never d = .negated ∧
+    refusalPower .unknown a i e ≠ .established ∧ destructionPower .unknown d ≠ .established := by
+  refine ⟨rfl, rfl, rfl, ?_, ?_⟩ <;>
+    simp [(refusalConditions _ _ _ _).1, (destructionConditions _ _).1, formed]
+
+/-- 意外灭失在先，提出要求时已无控制。这里已查明无妨碍目的。 -/
+theorem accidentalLoss (e : RecordEvidence) (d : DocumentProduction.Conduct)
+    (y : Nat) (h : y < 3) (hc : e.control = .negated) (hp : d.obstructionPurpose = .negated) :
+    let l := LogLife.made (some (y, false))
+    (logGaps outsourced .established l).2 = .established ∧
+    refusalPower l .faultOnly .wrongLink e = .negated ∧ destructionPower l d = .negated := by
+  exact ⟨(storageGap _ _ _).1.mpr ⟨rfl,rfl,y,h,rfl⟩,
+    (refusalConditions _ _ _ _).2.mpr (by simp [hc]),
+    (destructionConditions _ _).2.mpr (by simp [hp])⟩
+
+/-- 仅检验第 95 条内容路径和第 48 条第 2 款事实路径，目标均为具体错联。
+前者仍需内容足以证明错联，后者另问法院是否已认定这一事实。 -/
+def logLink (l : LogLife) (e : RecordEvidence) (d : DocumentProduction.Conduct)
+    (factAdopted : FactStatus) :=
+  (((refusalPower l .faultOnly .wrongLink e).and e.adopted).and e.sufficient).or
+    ((destructionPower l d).and factAdopted)
+
+theorem logLinkBoundary (l : LogLife) (e : RecordEvidence) (d : DocumentProduction.Conduct)
+    (v : FactStatus) :
+    (logLink l e d v = .established ↔
+      (refusalPower l .faultOnly .wrongLink e = .established ∧
+        e.adopted = .established ∧ e.sufficient = .established) ∨
+      (destructionPower l d = .established ∧ v = .established)) ∧
+    (logLink l e d v = .negated ↔
+      (refusalPower l .faultOnly .wrongLink e = .negated ∨
+        e.adopted = .negated ∨ e.sufficient = .negated) ∧
+      (destructionPower l d = .negated ∨ v = .negated)) := by
+  simp only [logLink, FactStatus.or_eq_established_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff, and_assoc, or_assoc, and_self]
+
+/-- 假设各证明路径均单独评价，任一路足以认定同一错联。允许其他证据，
+无过错抗辩仍按全案审理结果输入。 -/
+def logClaim (f : Facts) (other : FactStatus) (care : CareFinding)
+    (l : LogLife) (e : RecordEvidence) (d : DocumentProduction.Conduct) (v : FactStatus) :=
+  proofTrigger .faultOnly f (other.or (logLink l e d v)) care
+
+theorem logClaim_iff (f : Facts) (other : FactStatus) (care : CareFinding)
+    (l : LogLife) (e : RecordEvidence) (d : DocumentProduction.Conduct) (v : FactStatus) :
+    logClaim f other care l e d v = .established ↔
+      (other = .established ∨ logLink l e d v = .established) ∧
+      f.infringement = .established ∧ f.damage = .established ∧ f.causation = .established ∧
+      (care = .omitted ∨ care = .unresolved) := by
+  simp only [logClaim, (proofTrigger_iff _ _ _).1, personalProof, FactStatus.or_eq_established_iff,
+    and_assoc]
+
+theorem logClaimNegative (f : Facts) (other : FactStatus) (care : CareFinding)
+    (l : LogLife) (e : RecordEvidence) (d : DocumentProduction.Conduct) (v : FactStatus) :
+    logClaim f other care l e d v = .negated ↔
+      (other = .negated ∧ logLink l e d v = .negated) ∨
+      f.infringement = .negated ∨ f.damage = .negated ∨ f.causation = .negated := by
+  simp only [logClaim, proofTrigger, damages, article69Paragraph1_negated_iff,
+    FactStatus.or_eq_negated_iff, FactStatus.and_eq_negated_iff]
+
+theorem noLogClaim (f : Facts) (other : FactStatus) (care : CareFinding)
+    (e : RecordEvidence) (d : DocumentProduction.Conduct) (v : FactStatus) :
+    logClaim f other care .never e d v = proofTrigger .faultOnly f other care := by
+  simp [logClaim, logLink, refusalPower, destructionPower, formed, FactStatus.negated_and,
+    FactStatus.or_negated]
+
+/-- 保存过早中断且没有妨碍。其他证据已证明错联等事实。
+能否通过替代证据证明尽责，仍会改变这一次错联的赔偿触发。 -/
+theorem lossAndFault (f : Facts) (hp : personalProof f .established)
+    (e : RecordEvidence) (d : DocumentProduction.Conduct) (y : Nat) (h : y < 3)
+    (hc : e.control = .negated) (hn : d.obstructionPurpose = .negated) :
+    let l := LogLife.made (some (y, false))
+    (logGaps outsourced .established l).2 = .established ∧
+    logLink l e d .negated = .negated ∧
+    logClaim f .established .unresolved l e d .negated = .established ∧
+    logClaim f .established .diligent l e d .negated ≠ .established := by
+  obtain ⟨gap, noRefusal, _⟩ := accidentalLoss e d y h hc hn
+  refine ⟨gap, (logLinkBoundary _ _ _ _).2.mpr ⟨Or.inl noRefusal, Or.inr rfl⟩, ?_, ?_⟩
+  · exact (logClaim_iff _ _ _ _ _ _ _).mpr ⟨Or.inl rfl, hp.2.1, hp.2.2.1, hp.2.2.2, Or.inr rfl⟩
+  · simp [logClaim_iff]
+
+/-- 先拒交后销毁可以并存，满三周年或该日志非必需也不豁免。 -/
+theorem twoDates (y : Nat) (h : 3 ≤ y) :
+    let l := LogLife.made (some (y, false))
+    let e : RecordEvidence := ⟨.established,.established,.negated,.established,.negated,.negated⟩
+    let d : DocumentProduction.Conduct := ⟨.established,.negated,.negated,.negated,
+      .established,.established,.established,.negated,.established⟩
+    logGaps outsourced .established l = (.negated, .negated) ∧
+    logGaps outsourced .negated l = (.negated, .negated) ∧
+    refusalPower l .faultOnly .wrongLink e = .established ∧
+    destructionPower l d = .established ∧ logLink l e d .negated = .negated ∧
+    logLink l { e with control := .negated } d .established = .established := by
+  have hk := (ImpactAssessment.anniversary y false).1.mpr h
+  simp only [logGaps, hk]
+  exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+
+/-- 同一错联分别由其他证据、恶意毁损后的事实认定、拒交后的内容认定证明。 -/
+def logTest (f : Facts) : Prop :=
+  let e : RecordEvidence := ⟨.established,.established,.negated,.established,.established,.established⟩
+  let d : DocumentProduction.Conduct := ⟨.established,.negated,.negated,.negated,
+    .established,.established,.negated,.established,.established⟩
+  let lost := LogLife.made (some (1, false))
+  let saved := LogLife.made (some (3, true))
+  let absent := { e with control := .negated, refused := .negated, adopted := .negated }
+  let benign := { d with obstructionPurpose := .negated, otherActMakingUnusable := .negated }
+  let noneHeld := { benign with controls := .negated, holds := .negated }
+  logClaim f .established .unresolved .never absent noneHeld .negated = .established ∧
+  logClaim f .negated .unresolved .never absent noneHeld .negated = .negated ∧
+  logClaim f .negated .unresolved lost absent benign .negated = .negated ∧
+  logClaim f .negated .unresolved lost absent d .established = .established ∧
+  logClaim f .negated .unresolved saved e benign .negated = .established ∧
+  logClaim f .negated .diligent saved e benign .negated ≠ .established ∧
+  logClaim { f with damage := .negated } .negated .unresolved saved e benign .negated = .negated
+
+theorem threeLogTests :
+    logTest (row true false false) ∧ logTest (row true false true) ∧
+    logTest (row true true true) := by
+  constructor
+  · exact ⟨rfl,rfl,rfl,rfl,rfl,by decide,rfl⟩
+  constructor <;> exact ⟨rfl,rfl,rfl,rfl,rfl,by decide,rfl⟩
 
 end CnLaw.Findings.PublicInformationLiability
