@@ -10,8 +10,8 @@
       "topic_class": "obligation_or_ambiguity_gap",
       "priority": "standard",
       "title_zh": "已公开个人信息再利用时，合理处理免责与侵害致损的赔偿责任如何衔接？",
-      "summary_zh": "合法使用公开记录，仍要核对同名错联造成的质量问题。结果标准看输出瑕疵，注意标准还看是否尽到相应注意。两者均须检查第69条的无过错证明。技术局限及事后更正不能单独证明首次发布已尽责。",
-      "counterexample_zh": "假设平台在合理范围内利用合法公开的信息，无同意、明确拒绝、重大影响或重大利益侵害。虽作基本核验，仍明知同名误配风险而未补查或限缩，新增未经公开的错误关联。收到请求后核实并及时更正。若首次发布已侵害权益并致损，处理者未证明无过错，两种标准都可触发该项赔偿。更正可回应后续迟延。直接移用来源免责则有相反指令。未核实有裁判确认全部条件。",
+      "summary_zh": "合法再利用公开记录不能单独免除错联责任。若同一核验遗漏既用来判断第8条违反又是第69条的过错争点，额外要求个人证明遗漏会在审结仍不明时改变给付。独占日志不等于无正当理由拒交。",
+      "counterexample_zh": "假设合理使用合法公开信息，无同意、明确拒绝、重大影响或重大利益侵害。平台新增错误关联，个人已证明错联、侵害、损害和因果。平台独占匹配和核验记录，审结仍不能查明是否尽责。不再要求个人证明同一过错时触发赔偿，另要个人证明遗漏时不触发。直接沿用来源免责又会出现相反指令。未核实有裁判同时确认全部条件。",
       "quote": "处理个人信息侵害个人信息权益造成损害，个人信息处理者不能证明自己没有过错的，应当承担损害赔偿等侵权责任。",
       "lean_file": "CnLaw/Findings/PublicInformationLiability.lean",
       "lean_theorems": [
@@ -46,11 +46,22 @@
         "CnLaw.Findings.PublicInformationLiability.unresolvedRisk",
         "CnLaw.Findings.PublicInformationLiability.standardDifference",
         "CnLaw.Findings.PublicInformationLiability.proofOptions",
-        "CnLaw.Findings.PublicInformationLiability.careUnknown"
+        "CnLaw.Findings.PublicInformationLiability.careUnknown",
+        "CnLaw.Findings.PublicInformationLiability.proofTrigger_iff",
+        "CnLaw.Findings.PublicInformationLiability.burdenPivot",
+        "CnLaw.Findings.PublicInformationLiability.unreportedCare",
+        "CnLaw.Findings.PublicInformationLiability.recordProof_iff",
+        "CnLaw.Findings.PublicInformationLiability.issueBoundary",
+        "CnLaw.Findings.PublicInformationLiability.controlAlone",
+        "CnLaw.Findings.PublicInformationLiability.linkFromRecord",
+        "CnLaw.Findings.PublicInformationLiability.omissionFromRecord",
+        "CnLaw.Findings.PublicInformationLiability.distinctInferences",
+        "CnLaw.Findings.PublicInformationLiability.threeRecordTests",
+        "CnLaw.Findings.PublicInformationLiability.allocationDifference"
       ],
       "target_citation": "《中华人民共和国民法典》第1036条第2项",
       "official_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html",
-      "summary_en": "Lawful use of public records leaves mistaken identity open to review. The result standard asks about defects, the care standard also about diligence. Both preserve proof of no fault under Article 69. Technical limits and later correction alone cannot establish earlier care."
+      "summary_en": "Lawful reuse alone cannot excuse misattribution. If the same missed check defines breach and fault, requiring the individual to prove it separately changes payment when care remains unresolved. Exclusive control alone does not establish unjustified refusal."
     }
   ],
   "proof_links": []

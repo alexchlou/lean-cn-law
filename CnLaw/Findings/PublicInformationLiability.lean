@@ -2,6 +2,7 @@ import CnLaw.Generated.CivilCommercial.CivilCodeTort
 import CnLaw.Generated.CivilCommercial.CivilCodePersonality
 import CnLaw.Semantics.Economic.PersonalInformation.PenaltyLiability
 import CnLawNational.S.Economic.S064
+import CnLaw.Semantics.Procedural.CivilProcedure.GeneralEvidenceRefusal
 
 /-!
 # 公开个人信息的再利用与损害赔偿
@@ -794,5 +795,203 @@ theorem careUnknown (q : Quality) (c : Checks) (f : Facts)
   have hq (b) : defect { q with breach := b } = defect q := rfl
   simp only [assessedClaim, qualityClaim, hq, assessedBreach, hd, hf, hc]
   exact ⟨rfl, rfl⟩
+
+/-! ## 谁承担核验事实真伪不明的后果？
+
+仅限同一错联。已确定处理主体，除本次核验外无其他过错争点。
+错联、侵害、损害、因果各自取证。两种解释都让处理者证明无过错。
+仅在第二种解释下，另要求个人证明同一核验遗漏作为客观质量违反。
+本节检验这种额外要求的效果，不从算法控制推定任何一项成立。 -/
+
+inductive Allocation where
+  | faultOnly | separate
+  deriving DecidableEq, Repr
+
+/-- 法院查明已尽责、查明遗漏、审理终结仍真伪不明、公开材料未载。 -/
+inductive CareFinding where
+  | diligent | omitted | unresolved | unreported
+  deriving DecidableEq, Repr
+
+def lackOfFault : CareFinding → FactStatus
+  | .diligent => .established
+  | .omitted | .unresolved => .negated
+  | .unreported => .undetermined
+
+/-- 否定表示未完成证明，不能据此反推实体上已尽责。 -/
+def provenOmission : CareFinding → FactStatus
+  | .omitted => .established
+  | .diligent | .unresolved => .negated
+  | .unreported => .undetermined
+
+/-- 依本次审理结论重算原行的举证结果。err 表示已证明该输出错漏。
+只检查本项给付能否触发，不把未尽核验直接填入侵害或质量违反。 -/
+def proofTrigger (a : Allocation) (f : Facts) (err : FactStatus) (d : CareFinding) :=
+  let base := err.and (damages { f with noFaultShown := lackOfFault d })
+  match a with
+  | .faultOnly => base
+  | .separate => base.and (provenOmission d)
+
+def personalProof (f : Facts) (err : FactStatus) : Prop :=
+  err = .established ∧ f.infringement = .established ∧
+  f.damage = .established ∧ f.causation = .established
+
+theorem proofTrigger_iff (f : Facts) (err : FactStatus) (d : CareFinding) :
+    (proofTrigger .faultOnly f err d = .established ↔
+      personalProof f err ∧ (d = .omitted ∨ d = .unresolved)) ∧
+    (proofTrigger .separate f err d = .established ↔
+      personalProof f err ∧ d = .omitted) := by
+  cases d <;> simp [proofTrigger, personalProof, damages_iff, lackOfFault,
+    provenOmission, FactStatus.and_eq_established_iff]
+
+/-- 只有审结后核验仍不明且其他要件均获证明，额外要求才会改变触发。 -/
+theorem burdenPivot (f : Facts) (err : FactStatus) (d : CareFinding) :
+    (proofTrigger .faultOnly f err d = .established ∧
+      proofTrigger .separate f err d ≠ .established) ↔
+      personalProof f err ∧ d = .unresolved := by
+  rw [(proofTrigger_iff f err d).1, ne_eq, (proofTrigger_iff f err d).2]
+  grind
+
+theorem unreportedCare (f : Facts) (err : FactStatus) (hp : personalProof f err) :
+    proofTrigger .faultOnly f err .unreported = .undetermined ∧
+    proofTrigger .separate f err .unreported = .undetermined ∧
+    proofTrigger .faultOnly f err .diligent = .undetermined := by
+  obtain ⟨he, hi, hd, hc⟩ := hp
+  simp only [proofTrigger, he, damages, hi, hd, hc]
+  exact ⟨rfl, rfl, rfl⟩
+
+/-- 衔接前一节的实体标准。若已查明遗漏或已尽责，分别用先前的
+注意标准计算。这里只比较给付触发，未认定遗漏不等于查明已尽责。 -/
+theorem settledCare (q : Quality) (c : Checks) (f : Facts) (a : Allocation) :
+    (initialCare c = .negated →
+      (proofTrigger a f (defect q) .omitted = .established ↔
+        assessedClaim .diligence { f with noFaultShown := .negated } q c = .established)) ∧
+    (initialCare c = .established →
+      proofTrigger a f (defect q) .diligent ≠ .established ∧
+      assessedClaim .diligence { f with noFaultShown := .established } q c ≠ .established) := by
+  cases a <;> constructor <;> intro h <;>
+    simp [(proofTrigger_iff _ _ _).1, (proofTrigger_iff _ _ _).2, personalProof,
+      (assessedClaim_iff _ _ _).1, (assessedClaim_iff _ _ _).2, damages_iff, h]
+
+/-- 同一份电子记录。控制包括一人独占全部相关记录的特例。
+refused 不含单纯未出示。采纳不利内容与该内容足以证明目标分开。 -/
+structure RecordEvidence where
+  control : FactStatus
+  refused : FactStatus
+  justified : FactStatus
+  claimed : FactStatus
+  adopted : FactStatus
+  sufficient : FactStatus
+  deriving DecidableEq, Repr
+
+inductive Issue where
+  | wrongLink | missedCheck
+  deriving DecidableEq, Repr
+
+def individualBears : Allocation → Issue → FactStatus
+  | .faultOnly, .missedCheck => .negated
+  | _, _ => .established
+
+open CnLaw.Semantics.CivilProcedure
+
+/-- 只问个人依证据规定第 95 条主张特定不利内容的权限。
+第 48 条特定程序和其他调查途径另审。 -/
+def mayInfer (a : Allocation) (i : Issue) (e : RecordEvidence) :=
+  GeneralEvidenceRefusal.generalInference.expected
+    ⟨e.control, e.refused, e.justified, individualBears a i, e.claimed⟩
+
+def fromRecord (a : Allocation) (i : Issue) (e : RecordEvidence) :=
+  ((mayInfer a i e).and e.adopted).and e.sufficient
+
+theorem recordProof_iff (a : Allocation) (i : Issue) (e : RecordEvidence) :
+    fromRecord a i e = .established ↔
+      e.control = .established ∧ e.refused = .established ∧ e.justified = .negated ∧
+      individualBears a i = .established ∧ e.claimed = .established ∧
+      e.adopted = .established ∧ e.sufficient = .established := by
+  simp only [fromRecord, mayInfer, GeneralEvidenceRefusal.generalInference,
+    FactStatus.and_eq_established_iff, FactStatus.not_eq_established_iff, and_assoc]
+
+/-- 同样的拒交，对个人所负的错联事实及处理者所负的无过错，权限不同。 -/
+theorem issueBoundary (e : RecordEvidence) :
+    mayInfer .faultOnly .wrongLink e = mayInfer .separate .wrongLink e ∧
+    mayInfer .separate .missedCheck e = mayInfer .separate .wrongLink e ∧
+    mayInfer .faultOnly .missedCheck e = .negated := by
+  refine ⟨rfl, rfl, ?_⟩
+  simp [mayInfer, GeneralEvidenceRefusal.generalInference, individualBears,
+    FactStatus.and_negated, FactStatus.negated_and]
+
+theorem controlAlone (a : Allocation) (i : Issue) (e : RecordEvidence)
+    (h : e.control = .established) :
+    mayInfer a i { e with refused := .negated } = .negated ∧
+    mayInfer a i { e with justified := .established } = .negated ∧
+    fromRecord a i { e with adopted := .negated } = .negated ∧
+    fromRecord a i { e with sufficient := .negated } = .negated := by
+  simp [fromRecord, mayInfer, GeneralEvidenceRefusal.generalInference, h,
+    FactStatus.and_negated, FactStatus.negated_and, FactStatus.not]
+
+/-- 仅靠日志证明错联。内容获采纳且证明力足够也不代替侵害、损害或因果。 -/
+theorem linkFromRecord (e : RecordEvidence) (f : Facts) (d : CareFinding) :
+    proofTrigger .faultOnly f (fromRecord .faultOnly .wrongLink e) d = .established ↔
+      (mayInfer .faultOnly .wrongLink e = .established ∧
+        e.adopted = .established ∧ e.sufficient = .established) ∧
+      f.infringement = .established ∧ f.damage = .established ∧
+      f.causation = .established ∧ (d = .omitted ∨ d = .unresolved) := by
+  rw [(proofTrigger_iff _ _ _).1]
+  simp only [personalProof, fromRecord, FactStatus.and_eq_established_iff, and_assoc]
+
+/-- 在另需证明遗漏的读法下，假设原无其他核验资料，只有这一条证明路径。
+若据此查明遗漏，重估核验争点。路径被否定时假设审结仍不明。资料待核不作此推断。 -/
+def checkAfterReview (e : RecordEvidence) : CareFinding :=
+  match fromRecord .separate .missedCheck e with
+  | .established => .omitted
+  | .negated => .unresolved
+  | .undetermined => .unreported
+
+theorem pendingReview (e : RecordEvidence) (f : Facts) (err : FactStatus)
+    (hp : personalProof f err) (hu : fromRecord .separate .missedCheck e = .undetermined) :
+    checkAfterReview e = .unreported ∧
+    proofTrigger .separate f err (checkAfterReview e) = .undetermined := by
+  have he : checkAfterReview e = .unreported := by simp [checkAfterReview, hu]
+  rw [he]
+  exact ⟨rfl, (unreportedCare _ _ hp).2.1⟩
+
+theorem omissionFromRecord (e : RecordEvidence) (f : Facts) (err : FactStatus) :
+    proofTrigger .separate f err (checkAfterReview e) = .established ↔
+      personalProof f err ∧ fromRecord .separate .missedCheck e = .established := by
+  rw [(proofTrigger_iff _ _ _).2]
+  cases h : fromRecord .separate .missedCheck e <;> simp [checkAfterReview, h]
+
+/-- 有特定提交要求时，第 48 条第 1 款的内容、第 2 款的事实分别检验。
+同一记录已控制、持有，无正当理由拒交，但无妨碍目的或毁灭等行为。 -/
+theorem distinctInferences :
+    let e : RecordEvidence := ⟨.established, .established, .negated,
+      .established, .negated, .established⟩
+    let d : DocumentProduction.Conduct := ⟨e.control, e.refused, e.justified, e.claimed,
+      .established, .negated, .negated, .negated, .established⟩
+    mayInfer .faultOnly .wrongLink e = .established ∧
+    fromRecord .faultOnly .wrongLink e = .negated ∧
+    DocumentProduction.inference.expected d = (.established, .negated) := by decide
+
+/-- 每个原行均重审举证，额外补入错联已证明。独占记录时对照三种行为。
+同一不利内容假设足以证明未核验；不由此推及其他争点。 -/
+def recordTest (f : Facts) : Prop :=
+  let e : RecordEvidence := ⟨.established, .established, .negated,
+    .established, .established, .established⟩
+  proofTrigger .faultOnly f .established .unresolved = .established ∧
+  proofTrigger .separate f .established (checkAfterReview { e with refused := .negated }) = .negated ∧
+  proofTrigger .separate f .established (checkAfterReview { e with adopted := .negated }) = .negated ∧
+  proofTrigger .separate f .established (checkAfterReview e) = .established ∧
+  proofTrigger .faultOnly { f with causation := .undetermined }
+    .established .unresolved = .undetermined
+
+theorem threeRecordTests :
+    recordTest (row true false false) ∧ recordTest (row true false true) ∧
+    recordTest (row true true true) := by
+  exact ⟨⟨rfl,rfl,rfl,rfl,rfl⟩, ⟨rfl,rfl,rfl,rfl,rfl⟩, ⟨rfl,rfl,rfl,rfl,rfl⟩⟩
+
+theorem allocationDifference : Interpretation.DisagreeOn
+    (fun f => opposed .aligned f)
+    (fun f => proofTrigger .faultOnly f .established .unresolved = .established)
+    (fun f => proofTrigger .separate f .established .unresolved = .established) := by
+  exact ⟨_, (roleTest_iff _).mp test903.1, Or.inl ⟨threeRecordTests.1.1, by decide⟩⟩
 
 end CnLaw.Findings.PublicInformationLiability
