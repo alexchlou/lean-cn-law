@@ -1,0 +1,270 @@
+import CnLaw.Generated.CivilCommercial.CivilCodePersonality
+import CnLaw.Semantics.Economic.PersonalInformation.PenaltyLiability
+import CnLawNational.S.Economic.S064
+
+/-!
+# 公开个人信息的再利用与损害赔偿
+
+限自 2021 年 11 月 1 日起两法共同适用的处理，同一自然人、处理者、行为、
+时点、损害及请求。仅检验《民法典》第 1036 条第 2 项与《个人信息保护法》
+第 69 条第 1 款在赔偿问题上的交集。其他独立处理事由已排除。
+每条只给出一个方向的约束。免责候选和赔偿触发都需要外部认定，
+把两者各自当作终局指令是待检验的假设。
+-/
+
+namespace CnLaw.Findings.PublicInformationLiability
+
+open CnLaw.Organization
+open CnLaw.Semantics.Economic.PersonalInformation.PenaltyLiability
+
+open CnLaw.Generated.CivilCodePersonality CnLawNational.S.Economic.S064 in
+theorem provisionPaths :
+    sec_1035.hasPath [1, 4] = true ∧ sec_1036.hasPath [1, 1] = true ∧
+    sec_1036.hasPath [1, 2] = true ∧ sec_1036.hasPath [1, 3] = true ∧
+    s_13.hasPath [1, 1] = true ∧ s_13.hasPath [1, 6] = true ∧ s_13.live "2" ∧
+    s_14.live "1" ∧ s_27.live "1" ∧ s_69.live "1" := by decide
+
+/-- 未披露的事实留为未定。两项合理性、两项重大性分别评价。 -/
+structure Facts where
+  published : FactStatus       -- 自行公开或其他已合法公开
+  civilReasonable : FactStatus -- 民法典初步合理评价
+  withinScope : FactStatus     -- 个保法公开信息的合理范围
+  refused : FactStatus         -- 明确拒绝
+  impact : FactStatus          -- 对个人权益有重大影响
+  majorInjury : FactStatus     -- 侵害重大利益
+  consent : FactStatus         -- 针对本处理的有效同意
+  infringement : FactStatus    -- 独立判断的权益侵害
+  damage : FactStatus
+  causation : FactStatus
+  noFaultShown : FactStatus    -- 否定表示经审理未能证明无过错
+  deriving DecidableEq, Repr
+
+def exemption (f : Facts) : FactStatus :=
+  ((f.published.and f.civilReasonable).and f.refused.not).and f.majorInjury.not
+
+/-- 第 27 条后句的同意缺口。前句的合理范围或拒绝不关闭此项检查。 -/
+def missingConsent (f : Facts) : FactStatus :=
+  (f.published.and f.impact).and f.consent.not
+
+/-- 第 13 条第 1 款第 6 项与第 27 条合读，仅检验能否依公开路径免同意。 -/
+def publicBasis (f : Facts) : FactStatus :=
+  ((f.published.and f.withinScope).and f.refused.not).and f.impact.not
+
+/-- 把“造成损害”拆为损害和因果。复用上游模型的举证方向与未定输出。 -/
+def damages (f : Facts) : FactStatus :=
+  article69Paragraph1.expected f.infringement (f.damage.and f.causation) f.noFaultShown.not
+
+theorem damages_iff (f : Facts) :
+    damages f = .established ↔
+    f.infringement = .established ∧ f.damage = .established ∧
+    f.causation = .established ∧ f.noFaultShown = .negated := by
+  simp only [damages, article69Paragraph1_established_iff,
+    FactStatus.and_eq_established_iff, FactStatus.not_eq_established_iff, and_assoc]
+
+/-- 即使其余三项已确定，摘要未载举证结果与处理者已经证明无过错，
+在上游模型中均不触发第 69 条，也都不据此宣告免责。 -/
+theorem proofBoundary (f : Facts) (hi : f.infringement = .established)
+    (hd : f.damage = .established) (hc : f.causation = .established)
+    (hn : f.noFaultShown ≠ .negated) : damages f = .undetermined := by
+  unfold damages
+  rw [hi, hd, hc]
+  cases h : f.noFaultShown
+  · rfl
+  · exact False.elim (hn h)
+  · rfl
+
+/-- 对第 1036 条第 2 项的初评依次加入不同条件。均为解释试验。
+basis 只核处理基础，aligned 另要求公开使用本身在个保法合理范围内。 -/
+inductive Reading where
+  | separate | impactOnly | basis | aligned
+  deriving DecidableEq, Repr
+
+def extra (r : Reading) (f : Facts) : FactStatus :=
+  match r with
+  | .separate => .established
+  | .impactOnly => (missingConsent f).not
+  | .basis => f.consent.or (publicBasis f)
+  | .aligned => f.withinScope.and (f.consent.or (publicBasis f))
+
+def candidate (r : Reading) (f : Facts) := (exemption f).and (extra r f)
+
+def opposed (r : Reading) (f : Facts) : Prop :=
+  candidate r f = .established ∧ damages f = .established
+
+/-- 同一答案是否能满足两条单向指令？索引包含处理环节、时点与请求。
+对不同索引允许分别回答，即使它们涉及同一人和同一批信息。 -/
+def compatible {K : Type} (x y : K) (immune liable : FactStatus) : Prop :=
+  ∃ pay : K → Bool, (immune = .established → pay x = false) ∧
+    (liable = .established → pay y = true)
+
+theorem incompatible_iff {K : Type} [DecidableEq K] (x y : K) (r : Reading) (f : Facts) :
+    ¬ compatible x y (candidate r f) (damages f) ↔ x = y ∧ opposed r f := by
+  constructor
+  · intro h
+    refine ⟨?_, ?_, ?_⟩
+    · apply Decidable.byContradiction
+      intro hne
+      exact h ⟨fun k => decide (k = y), by simp [hne], by simp⟩
+    · apply Decidable.byContradiction
+      intro hn
+      exact h ⟨fun _ => true, fun e => (hn e).elim, fun _ => rfl⟩
+    · apply Decidable.byContradiction
+      intro hn
+      exact h ⟨fun _ => false, fun _ => rfl, fun e => (hn e).elim⟩
+  · rintro ⟨rfl, he, hd⟩ ⟨pay, a, b⟩
+    exact Bool.false_ne_true ((a he).symm.trans (b hd))
+
+theorem opposed_iff (r : Reading) (f : Facts) :
+    opposed r f ↔ opposed .separate f ∧ extra r f = .established := by
+  simp only [opposed, candidate, FactStatus.and_eq_established_iff, extra,
+    true_and, and_assoc, and_comm]
+
+/-- 若另行接受“同一行为适用该免责即排除相应侵害”，则无相反指令。
+下文保留不接受该前提的全部反例。 -/
+theorem exclusionSuffices (r : Reading) (f : Facts)
+    (h : candidate r f = .established → f.infringement = .negated) :
+    ¬ opposed r f := by
+  rintro ⟨he, hd⟩
+  have hi := (damages_iff f).mp hd |>.1
+  rw [h he] at hi
+  contradiction
+
+/-- 固定其余八项，仅留下合理范围、重大影响与有效同意三个自由度。 -/
+def family (p i c : FactStatus) : Facts :=
+  ⟨.established, .established, p, .negated, i, .negated, c,
+    .established, .established, .established, .negated⟩
+
+theorem completeFamily (f : Facts) :
+    opposed .separate f ↔ f = family f.withinScope f.impact f.consent := by
+  cases f
+  simp only [opposed, damages_iff, candidate, extra, exemption, family,
+    FactStatus.and_eq_established_iff, FactStatus.not_eq_established_iff,
+    Facts.mk.injEq, and_true, true_and, and_assoc]
+
+/-- 下列缩减对三态输入也成立，未认定不等于否定。 -/
+theorem familyCriteria (p i c : FactStatus) :
+    (opposed .impactOnly (family p i c) ↔ i = .negated ∨ c = .established) ∧
+    (opposed .basis (family p i c) ↔ c = .established ∨ p = .established ∧ i = .negated) ∧
+    (opposed .aligned (family p i c) ↔
+      p = .established ∧ (c = .established ∨ i = .negated)) := by
+  rw [opposed_iff .impactOnly, opposed_iff .basis, opposed_iff .aligned]
+  simp only [completeFamily, extra, publicBasis, missingConsent,
+    family, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff,
+    FactStatus.and_eq_negated_iff]
+  grind
+
+/-- 从原始 11 位二值试验保留编号。八个固定位置贡献 899。 -/
+def row (p i c : Bool) :=
+  family (FactStatus.ofBool p) (FactStatus.ofBool i) (FactStatus.ofBool c)
+
+def numbered : List (Nat × Facts) :=
+  [false, true].flatMap fun c => [false, true].flatMap fun i =>
+    [false, true].map fun p =>
+      (899 + 4 * p.toNat + 16 * i.toNat + 64 * c.toNat, row p i c)
+
+def remaining (r : Reading) : List Nat :=
+  (numbered.filter fun e =>
+    candidate r e.2 == .established && damages e.2 == .established).map Prod.fst
+
+theorem eightRows :
+    remaining .separate = [899,903,915,919,963,967,979,983] ∧
+    remaining .impactOnly = [899,903,963,967,979,983] ∧
+    remaining .basis = [903,963,967,979,983] ∧
+    remaining .aligned = [903,967,983] := by decide
+
+/-- 只把后句缺口放在公开路径内部会漏掉 R915。明确拒绝也不关闭后句。 -/
+theorem outsideScope (f : Facts) (hp : f.published = .established)
+    (hi : f.impact = .established) (hc : f.consent = .negated) :
+    missingConsent f = .established ∧ publicBasis f = .negated ∧
+    missingConsent { f with refused := .established } = .established ∧
+    missingConsent { f with withinScope := .negated } = .established := by
+  simp [missingConsent, publicBasis, hp, hi, hc, FactStatus.and_eq_negated_iff,
+    FactStatus.not_eq_negated_iff, FactStatus.and_eq_established_iff,
+    FactStatus.not_eq_established_iff]
+
+theorem refusal (f : Facts) (r : Reading) (hr : f.refused = .established) :
+    candidate r f = .negated ∧ publicBasis f = .negated := by
+  simp [candidate, exemption, publicBasis, FactStatus.and_eq_negated_iff,
+    FactStatus.not_eq_negated_iff, hr]
+
+/-- R919 和 R903 只差“重大影响”，后者在两种解释下都保留。 -/
+theorem interpretiveDifference : Interpretation.DisagreeOn
+    (fun f => f.published = .established ∧ f.withinScope = .established)
+    (opposed .separate) (opposed .impactOnly) := by
+  refine ⟨row true true false, ⟨rfl, rfl⟩, Or.inl ⟨?_, ?_⟩⟩
+  · exact (completeFamily _).mpr rfl
+  · rw [row, (familyCriteria _ _ _).1]
+    decide
+
+/-- R903 相反指令仍在。只变更侵害事实，另外三项赔偿要件不随之改变。 -/
+theorem survivor :
+    opposed .aligned (row true false false) ∧
+    ¬ opposed .aligned { row true false false with infringement := .negated } := by
+  constructor
+  · rw [row, (familyCriteria _ _ _).2.2]
+    decide
+  · exact exclusionSuffices _ _ (fun _ => rfl)
+
+/-- 拒绝前不侵权与拒绝后不适用第 2 项不能跨时点拼接。 -/
+theorem distinctStages (r : Reading) (before after : Facts)
+    (h₁ : before.infringement = .negated) (h₂ : after.refused = .established) :
+    ¬ opposed r before ∧ ¬ opposed r after := by
+  constructor
+  · exact exclusionSuffices r before (fun _ => h₁)
+  · intro h
+    have he := h.1
+    rw [(refusal after r h₂).1] at he
+    contradiction
+
+/-- 第 1036 条任一其他项若已就同一请求独立成立，排除第 2 项并不消除对立。
+第 1 项须在同意范围内且合理，第 3 项须另查保护目的与合理性。 -/
+def anyExemption (r : Reading) (f : Facts) (first third : FactStatus) :=
+  (first.or (candidate r f)).or third
+
+theorem otherGrounds (r : Reading) (f : Facts) (a b : FactStatus) :
+    (anyExemption r f a b = .established ∧ damages f = .established) ↔
+    opposed r f ∨ ((a = .established ∨ b = .established) ∧ damages f = .established) := by
+  simp only [anyExemption, FactStatus.or_eq_established_iff, opposed]
+  grind
+
+/-- 把案件摘要作为部分信息。仅核对已披露的坐标，不补出其余事实。
+每项是一条取值约束，未披露的维度不列入。 -/
+def matchesRows (observed : List (Facts → FactStatus × FactStatus)) : List Nat :=
+  (numbered.filter fun e => observed.all fun test =>
+    let (actual, expected) := test e.2
+    actual == expected).map Prod.fst
+
+/-- 广州互联网法院小李案只取公开执业资料的四个坐标。
+R915 与这四点相容，免责合理性与重大利益等仍未证明。 -/
+theorem liProjection :
+    matchesRows [fun f => (f.published, .established),
+      fun f => (f.withinScope, .negated), fun f => (f.impact, .established),
+      fun f => (f.consent, .negated)] = [915] ∧
+    ¬ opposed .separate { row false true false with civilReasonable := .undetermined } := by
+  constructor
+  · decide
+  · rw [completeFamily]
+    decide
+
+/-- 麦某波案只取超范围、未经授权两项，不把“明显影响”改写为法定重大影响。
+杨某案分开看拒绝前后的排除事实。 -/
+theorem caseFilters :
+    matchesRows [fun f => (f.withinScope, .negated),
+      fun f => (f.consent, .negated)] = [899,915] ∧
+    matchesRows [fun f => (f.infringement, .negated)] = [] ∧
+    matchesRows [fun f => (f.refused, .established)] = [] := by decide
+
+/-- 同一公开信息用途的边界对照。即使缺少重大影响下的同意，
+也不能据此补齐侵害、损害、因果或无过错举证结果。 -/
+theorem independentEvidence (f : Facts) (h : missingConsent f = .established)
+    (r : Reading) :
+    missingConsent { f with damage := .undetermined } = .established ∧
+    ¬ opposed r { f with damage := .undetermined } ∧
+    ¬ opposed r { f with causation := .undetermined } ∧
+    ¬ opposed r { f with infringement := .undetermined } ∧
+    ¬ opposed r { f with noFaultShown := .undetermined } := by
+  exact ⟨h, by simp [opposed, damages_iff], by simp [opposed, damages_iff],
+    by simp [opposed, damages_iff], by simp [opposed, damages_iff]⟩
+
+end CnLaw.Findings.PublicInformationLiability

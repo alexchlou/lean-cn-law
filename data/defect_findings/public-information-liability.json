@@ -1,0 +1,30 @@
+{
+  "schema": "cnlaw.defect_findings_shard.v1",
+  "findings": [
+    {
+      "id": "cn_05_064_art69_public-information-liability",
+      "law_id": "cn_05_064",
+      "articles": [
+        69
+      ],
+      "topic_class": "obligation_or_ambiguity_gap",
+      "priority": "standard",
+      "title_zh": "已公开个人信息再利用时，合理处理免责与侵害致损的赔偿责任如何衔接？",
+      "summary_zh": "对同一请求，将民法典第1036条第2项的初步合理评价与个保法第69条第1款的权益侵害分别赋值，会出现相反指令。若按第13、27条依次核对重大影响下的同意、处理基础和合理范围，部分组合消失。是否仍能同时认定合理处理与权益侵害有待复核。",
+      "counterexample_zh": "假设同一处理者再利用合法公开的信息，两法下均初评合理，无明确拒绝，未侵害重大利益，但有重大影响且未取得有效同意，其他处理事由已排除。另假定侵害、损害和因果均获认定，处理者不能证明无过错。分开评价会同时要求赔与不赔，将欠缺同意纳入合理性则第2项不再支持免责。此为假设组合，未核实有裁判同时认定全部条件。",
+      "quote": "处理个人信息侵害个人信息权益造成损害，个人信息处理者不能证明自己没有过错的，应当承担损害赔偿等侵权责任。",
+      "lean_file": "CnLaw/Findings/PublicInformationLiability.lean",
+      "lean_theorems": [
+        "CnLaw.Findings.PublicInformationLiability.interpretiveDifference",
+        "CnLaw.Findings.PublicInformationLiability.incompatible_iff",
+        "CnLaw.Findings.PublicInformationLiability.completeFamily",
+        "CnLaw.Findings.PublicInformationLiability.familyCriteria",
+        "CnLaw.Findings.PublicInformationLiability.eightRows"
+      ],
+      "target_citation": "《中华人民共和国民法典》第1036条第2项",
+      "official_url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm",
+      "summary_en": "Can a preliminary assessment of reasonable reuse and a separate finding of infringement both determine damages for the same act? The model compares alternative links to Articles 13 and 27. Judicial confirmation of the joint premises remains open."
+    }
+  ],
+  "proof_links": []
+}
