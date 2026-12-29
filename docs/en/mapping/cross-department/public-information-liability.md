@@ -272,6 +272,59 @@ In row two the processor has failed to rule out a missed notice and the individu
 
 [Li](https://m.thepaper.cn/newsDetail_forward_24315887) involved API supply, independent downstream use and a stale affiliation upstream. In the [Jiangyin shipping company case](https://www.court.gov.cn/zixun/xiangqing/482291.html), a deleted association resurfaced. This corporate reputation case leaves the cache mechanism unproved. [Guiding Case 265](https://www.court.gov.cn/shenpan/xiangqing/474481.html) concerned necessity and voluntary consent in collecting profile data. These materials leave the full art 69 question after a page correction open.
 
+## Can a court infer that stale data changed a decision when the scorer invokes trade secrets?
+
+**The court may infer what a specific record would show. The record must still help explain this decision.** Under [PIPL art 24(3)](https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm), a person may seek an explanation of an automated decision with a significant impact on their rights and interests and may refuse a decision based solely on automation. Explaining a decision to the person, publishing weights and producing evidence in court are distinct acts. Article 45 also requires identifying the person's own information.
+
+### Which record was withheld and what safeguards were in place?
+
+Under [the Civil Evidence Provisions, arts 14, 45–48, 93–95 and 99](https://ipc.court.gov.cn/zh-cn/news/view-6230.html), identify the application, time, version, field, record and specific adverse content alleged. Check whether a party controlled an existing record and refused production in the proceedings without good reason. Who bears the burden on this fact? Article 47 requires examination of covered confidential records outside public view. Article 95 does not invariably require a prior production order. Distinguish permission to infer, actual adoption and sufficiency after rebuttal (`protectedProduction`, `filePowerBounds`, `fileSupportBounds`). Deliberate destruction or other acts preventing use require a separate inquiry under art 48(2) and [Civil Procedure Law Interpretation art 113](https://ipc.court.gov.cn/zh-cn/news/view-6228.html).
+
+[Anti-Unfair Competition Law art 10](https://www.cnipa.gov.cn/art/2026/5/20/art_104_206437.html) requires secrecy, commercial value and corresponding protective measures. Algorithms may be technical information under [the Trade Secrets Interpretation, art 1](https://www.court.gov.cn/zixun/xiangqing/254751.html). Assess each record. Can a case-specific extract, redaction or restricted access preserve meaningful examination by both sides? [Article 26 of the IP Civil Evidence Provisions](https://www.court.gov.cn/fabu/xiangqing/272241.html) applies specifically to IP litigation. Compare treating any proven secret as sufficient excuse with assessing protection already in place and any remaining risk that justifies withholding. Both readings preserve other excuses (`excusePivot`). Declining public disclosure alone, producing to the court, control by a non-party alone or absence of an existing record cannot establish this party's refusal. Collection by the court, preservation and expert examination remain available where appropriate (`unavailableFiles`).
+
+[The SPC Opinions on AI disputes, items 3, 17 and 18](https://www.court.gov.cn/zixun/xiangqing/511101.html), provide judicial guidance. Reading “the other party” in item 17 in isolation would also admit requests where the other conditions hold but the requesting party lacks the burden or its allocation is unclear (`opponentOnly`). This test retains art 95's burden condition. For the processor's proof of absence of fault, apply art 69's allocation directly.
+
+### What could each record show?
+
+| Material withheld | Specific allegation | What else is needed? |
+| --- | --- | --- |
+| Weights | The effective coefficient and transformation | Actual use, other inputs, threshold and case-specific change in score. A general importance ranking falls short |
+| Decision path | The executed branch relied on a stale score | Loading, retrieving or storing data alone cannot show reliance. Reliance can leave the outcome unchanged |
+| Existing counterfactual run | The run reproduced the denial and changing only the error and its derivatives led to approval | Match version, policy, remaining inputs and stochastic conditions. Distinguish a new experiment from retrievable records |
+
+Suppose a deterministic score of 60 or higher means denial. Both errors add five points. The first score falls from 60 to 55, the second from 65 to 60. Only a corrected score below the threshold and an original score at or above it switch the technical outcome (`thresholdEffect`, `equalWeight`). Once use is established, a comparable stored run can also supply this step. If the verified rule still yields denial but the run reports approval, resolve the conflict first (`scoreCheckBounds`, `switchBounds`, `rerunPivot`).
+
+### When does article 69 matter?
+
+Each row is run on R903, R967 and R983. Assume a corrected page, an available stale score, proof of this processor's status and participation, error, infringement and additional loss. Unless varied, the court accepts the alleged contents and finds each supported, the technical outcome determines the final disposition, and separate evidence connects the disposition and this defendant to the loss. There is no independent finding on use or overall causation. Care remains unresolved at close. “Switch” concerns only the two tested routes. “Link” precedes the consequence of failing to discharge the burden. In the payment columns, “Failed” means a necessary condition lacks proof. “Open” includes silence of the one-way rule.
+
+| Case | Variation | Use | Switch | Link | Fault alone | Separate omission |
+| --- | --- | --- | --- | --- | --- | --- |
+| W1 | Weights and path, 60 to 55 | Yes | Yes | Yes | Triggered | Failed |
+| W2 | Weights and path, 65 to 60 | Yes | No | Open | Failed | Failed |
+| W3 | Weights alone | Open | Open | Open | Failed | Failed |
+| P1 | Path alone | Yes | No | Open | Failed | Failed |
+| R1 | Path and comparable stored run | Yes | Yes | Yes | Triggered | Failed |
+| R2 | Path and a request for a new run | Yes | No | Open | Failed | Failed |
+| R3 | Path and run on a different version | Yes | No | Open | Failed | Failed |
+| R4 | Run alone, actual path unknown | Open | Open | Open | Failed | Failed |
+| R5 | Path proved, rule and report conflict | Yes | Open | Open | Failed | Failed |
+| C1 | Human still denies independently | Yes | Yes | Open | Failed | Failed |
+| C5 | Use and link proved independently | Yes | No | Yes | Triggered | Failed |
+| F1 | First row with diligence proved | Yes | Yes | Yes | Open | Failed |
+| F2 | First row with omission proved | Yes | Yes | Yes | Triggered | Triggered |
+| F5 | Path alone with omission proved | Yes | No | Open | Failed | Failed |
+
+[Articles 90, 91, 103, 104 and 108 of the Civil Procedure Law Interpretation](https://ipc.court.gov.cn/zh-cn/news/view-6228.html) require assessment of the evidence and rebuttal. A failed switch argument leaves room for independent causal proof. Examine meaningful human review, other reasons for refusal, multiple sufficient causes and each additional loss. A local inference does not overwrite an overall finding (`findingBounds`, `linkBounds`). The party bearing the burden loses on an unresolved causal issue at close. Silence in a report leaves it open (`claimItemBounds`).
+
+Once the other elements hold, compare the presumption of fault alone with an additional requirement that the individual prove the same omission. Under the former, failure to establish absence of fault triggers payment. Proof of diligence leaves the one-way rule silent. The latter requires a proven omission. Refusal during litigation does not by itself prove earlier fault. Even a proven omission cannot supply use or causation (`decisionProofIff`, `decisionBurdens`, `causalShortfall`). Changing the treatment of secrecy adds a trigger only by supplying missing use or causation with the other conditions met (`decisionDifference`, `threeDecisionTests`).
+
+### How far do the cases go?
+
+- In [SPC IP Civil Appeal 111 (2022)](https://ipc.court.gov.cn/zh-cn/news/view-3286.html), the court had protected confidentiality and repeatedly explained production. The companies withheld a ledger password and the substitutes impeded the audit. The court found obstruction. [Guiding Case 279](https://www.court.gov.cn/zixun/xiangqing/490531.html) used evidence from inspected computers and obstruction of preservation to infer installation on the remaining nine. Both are IP cases.
+- In [the Beijing Internet Court case reported on Li](https://zscqj.beijing.gov.cn/zscqj/zwgk/mtfb/743701448/index.html), the platform failed to connect the filed algorithm to the specific finding or justify its human review. The court found a breach of contract. In [the Hangzhou Internet Court account of Xue](https://m.thepaper.cn/newsDetail_forward_22998211), waybill evidence and logs reopened causal uncertainty over the alleged leak. The claim failed. In [Xu's credit case](https://www.hncourt.gov.cn/public/detail.php?id=166280), decided before the PIPL took effect, the appeal court upheld the order requiring the bank to help Xu remove the overdue entry and awarded CNY 1,500 in expenses. None resolves this combination of scoring records and art 69.
+- For comparison, [CJEU C-203/22, paras 61, 62 and 76](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A62022CJ0203), treats input variation as one possible explanation and places the balancing of secrecy and access with the authority or court. This supplies no duty here to create a rerun.
+
 ## Case calibration
 
 - Guangzhou Internet Court, [Li v D](https://m.thepaper.cn/newsDetail_forward_24315887), affirmed on appeal, RMB 800. Only R915 matches public professional details, excess scope, significant impact and no consent (`liProjection`). Provision to another handler also raises Article 23.

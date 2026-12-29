@@ -2583,4 +2583,396 @@ theorem threeReplayTests :
     decide
   constructor <;> unfold replayTest <;> decide
 
+/-! ### 被告以商业秘密为由拒交评分材料
+
+同一笔更正后的决定。第 95 条先问当事人拒交的具体证据能证明什么。
+评分变化、决定变化、归属于该被告的损失和第 69 条过错举证分别判断。 -/
+
+/-- 拒绝公开本身没有拒交诉讼证据的含义。未查明是否拒交单列。 -/
+inductive FileResponse where
+  | publicOnly | produced | withheld | unclear
+  deriving Repr
+
+def litigationRefusal : FileResponse → FactStatus
+  | .publicOnly | .produced => .negated
+  | .withheld => .established
+  | .unclear => .undetermined
+
+/-- 仅作比较。第一项假定证据确属商业秘密便足以拒交，用来检验这一推论。
+第二项审查本次保护措施和残余泄密风险。两者都另查其他正当理由。 -/
+inductive SecretReading where
+  | automatic | contextual
+  deriving Repr
+
+structure SecretPlea where
+  secret : FactStatus      -- 经审查确属秘密，区别于单方声称
+  secured : FactStatus     -- 已落实足以保护该秘密的措施
+  residual : FactStatus    -- 具体剩余风险经审查足以支持拒交
+  other : FactStatus       -- 独立的其他正当理由
+  deriving Repr
+
+def filingExcuse (r : SecretReading) (s : SecretPlea) :=
+  s.other.or (s.secret.and (match r with
+    | .automatic => .established
+    | .contextual => s.secured.not.and s.residual))
+
+/-- 对符合第 47 条范围、确属商业秘密的材料，控制人的提交义务、
+提交后的不公开质证和拒交理由是三个不同判断。 -/
+theorem protectedProduction (d : DocumentProduction.Document)
+    (v : DocumentProduction.Secrecy) (s : SecretPlea)
+    (hd : DocumentProduction.listed d = .established)
+    (hv : v.businessSecret = .established) (hs : s.secret = .established) :
+    DocumentProduction.production.expected d .established .established v =
+      (.established, .established) ∧
+    filingExcuse .automatic s = .established ∧
+    (filingExcuse .contextual s = .negated ↔ s.other = .negated ∧
+      (s.secured = .established ∨ s.residual = .negated)) := by
+  refine ⟨Prod.ext ((DocumentProduction.production_iff ..).1.mpr ⟨rfl, hd⟩)
+    ((DocumentProduction.production_iff ..).2.2.1.mpr ⟨hd, rfl, by simp [hv]⟩), ?_⟩
+  simp [filingExcuse, hs, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.or_eq_negated_iff, FactStatus.and_eq_negated_iff, FactStatus.not_eq_negated_iff]
+
+structure DecisionFile where
+  party : FactStatus       -- 控制人是本案当事人
+  existsAtRequest : FactStatus  -- 当时已有所指内容，包括可提取的电子记录
+  control : FactStatus
+  response : FileResponse
+  plea : SecretPlea
+  bears : FactStatus       -- 主张人对这一待证事实负举证责任
+  adverse : FactStatus     -- 提出了特定的不利内容主张
+  adopted : FactStatus     -- 法院实际采纳
+  sufficient : FactStatus  -- 结合反证，所采内容足证该项中间事实
+  deriving Repr
+
+def filePower (r : SecretReading) (f : DecisionFile) :=
+  GeneralEvidenceRefusal.generalInference.expected
+    ⟨(f.party.and f.existsAtRequest).and f.control, litigationRefusal f.response,
+      filingExcuse r f.plea, f.bears, f.adverse⟩
+
+def fileSupport (r : SecretReading) (f : DecisionFile) :=
+  ((filePower r f).and f.adopted).and f.sufficient
+
+theorem filePowerBounds (r : SecretReading) (f : DecisionFile) :
+    (filePower r f = .established ↔
+      f.party = .established ∧ f.existsAtRequest = .established ∧
+      f.control = .established ∧ f.response = .withheld ∧
+      filingExcuse r f.plea = .negated ∧ f.bears = .established ∧
+      f.adverse = .established) ∧
+    (filePower r f = .negated ↔
+      f.party = .negated ∨ f.existsAtRequest = .negated ∨
+      f.control = .negated ∨ f.response = .publicOnly ∨ f.response = .produced ∨
+      filingExcuse r f.plea = .established ∨ f.bears = .negated ∨
+      f.adverse = .negated) := by
+  cases h : f.response <;>
+    simp [filePower, GeneralEvidenceRefusal.generalInference, h, litigationRefusal,
+      FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+      FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff, and_assoc, or_assoc]
+
+theorem fileSupportBounds (r : SecretReading) (f : DecisionFile) :
+    (fileSupport r f = .established ↔
+      filePower r f = .established ∧ f.adopted = .established ∧ f.sufficient = .established) ∧
+    (fileSupport r f = .negated ↔
+      filePower r f = .negated ∨ f.adopted = .negated ∨ f.sufficient = .negated) := by
+  simp [fileSupport, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    and_assoc, or_assoc]
+
+/-- 哪些案件中，确属秘密却不当然足以拒交，会改变法院的认定权限？ -/
+theorem excusePivot (f : DecisionFile) :
+    (filePower .contextual f = .established ∧ filePower .automatic f = .negated) ↔
+    f.party = .established ∧ f.existsAtRequest = .established ∧ f.control = .established ∧
+      f.response = .withheld ∧ f.bears = .established ∧ f.adverse = .established ∧
+      f.plea.secret = .established ∧ f.plea.other = .negated ∧
+      (f.plea.secured = .established ∨ f.plea.residual = .negated) := by
+  simp only [(filePowerBounds ..).1, (filePowerBounds ..).2, filingExcuse,
+    FactStatus.or_eq_established_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    FactStatus.not_eq_negated_iff]
+  grind
+
+/-- 未生成的新试验、仅案外人持有、仅拒绝公开均不足。此处不排除
+调查取证、调取既有输入参数、另行鉴定或查明委托方自身控制。 -/
+theorem unavailableFiles (r : SecretReading) (f : DecisionFile) :
+    filePower r { f with existsAtRequest := .negated } = .negated ∧
+    filePower r { f with party := .negated } = .negated ∧
+    filePower r { f with response := .publicOnly } = .negated ∧
+    filePower r { f with response := .produced } = .negated := by
+  simp [(filePowerBounds ..).2]
+
+
+/-- 把涉人工智能《意见》第十七项的“对方当事人”孤立理解成可以
+略去举证责任条件，会额外放行哪些请求？此处只比较，不据此改写第 95 条。 -/
+theorem opponentOnly (r : SecretReading) (f : DecisionFile) :
+    (filePower r { f with bears := .established } = .established ∧
+      filePower r f ≠ .established) ↔
+      f.party = .established ∧ f.existsAtRequest = .established ∧
+      f.control = .established ∧ f.response = .withheld ∧
+      filingExcuse r f.plea = .negated ∧ f.adverse = .established ∧
+      f.bears ≠ .established := by
+  simp only [ne_eq, (filePowerBounds ..).1]
+  grind
+
+/-- 最小的确定性拒绝评分例。更正后为 base 分，旧错项额外贡献 extra 分，
+不低于 cut 即拒绝。extra 是本次输入经过实际权重换算的增量，不是裸权重。 -/
+structure ScoreRule where
+  base : Nat
+  extra : Nat
+  cut : Nat
+  deriving Repr
+
+def denies (q : ScoreRule) (old : Bool) :=
+  decide (q.cut ≤ q.base + if old then q.extra else 0)
+
+def switches (q : ScoreRule) := denies q true && !(denies q false)
+
+theorem thresholdEffect (q : ScoreRule) :
+    (switches q = true ↔ q.base < q.cut ∧ q.cut ≤ q.base + q.extra) ∧
+    (switches q = false ↔ q.cut ≤ q.base ∨ q.base + q.extra < q.cut) ∧
+    (switches q = true → 0 < q.extra) := by
+  simp [switches, denies]
+  omega
+
+/-- 增量、阈值、原先拒绝都相同。两次更正都减少五分，只有第一次改判。 -/
+theorem equalWeight :
+    let x : ScoreRule := ⟨55, 5, 60⟩
+    let y : ScoreRule := ⟨60, 5, 60⟩
+    denies x true = true ∧ denies y true = true ∧
+    switches x = true ∧ switches y = false := by decide
+
+/-- 只由正面支持填补尚未认定的事项。路径走不通不证明相反事实。
+已有结论取综合评价后的值，有冲突须先评价反证，不能强行覆盖。 -/
+def completeFinding (prior cue : FactStatus) : FactStatus :=
+  match prior with
+  | .undetermined => if cue = .established then .established else .undetermined
+  | x => x
+
+theorem findingBounds (x y : FactStatus) :
+    (completeFinding x y = .established ↔ x = .established ∨
+      x = .undetermined ∧ y = .established) ∧
+    (completeFinding x y = .negated ↔ x = .negated) ∧
+    (completeFinding x y = .undetermined ↔ x = .undetermined ∧ y ≠ .established) := by
+  cases x <;> cases y <;> decide
+
+structure ScoringProof where
+  weights : DecisionFile   -- 主张该版本特征的具体权重
+  route : DecisionFile     -- 主张本笔决定实际采用了错误的旧输入
+  rerun : DecisionFile     -- 主张既有对照结果记录了由拒绝变为通过
+  used : FactStatus        -- 已有其他材料认定是否实际采用
+  rule : ScoreRule
+  calibrated : FactStatus  -- 结合其他证据可还原实际规则、增量、阈值与其余输入
+  matched : FactStatus     -- 重算能复原原决定，只更正错项及依赖它的派生项
+  carried : FactStatus     -- 技术结果的改变能传至最终决定，含实质人工复核
+  damageLink : FactStatus  -- 对这一被告，最终决定与具体增量损失的联系另已查明
+  deriving Repr
+
+def actualUse (r : SecretReading) (p : ScoringProof) :=
+  completeFinding p.used (fileSupport r p.route)
+
+def viaWeights (r : SecretReading) (p : ScoringProof) :=
+  ((fileSupport r p.weights).and p.calibrated).and (FactStatus.ofBool (switches p.rule))
+
+def viaRerun (r : SecretReading) (p : ScoringProof) :=
+  (fileSupport r p.rerun).and p.matched
+
+/-- 已验明的规则算出不改判，与同条件重算记录所称的改判相冲突时，
+先待核。没有权重材料时，仍可仅凭可比的既存对照结果证明技术变化。 -/
+def scoreCheck (r : SecretReading) (p : ScoringProof) : FactStatus :=
+  if fileSupport r p.weights = .established ∧ p.calibrated = .established ∧
+      switches p.rule = false then .undetermined else .established
+
+theorem scoreCheckBounds (r : SecretReading) (p : ScoringProof) :
+    (scoreCheck r p = .undetermined ↔ fileSupport r p.weights = .established ∧
+      p.calibrated = .established ∧
+      (p.rule.cut ≤ p.rule.base ∨ p.rule.base + p.rule.extra < p.rule.cut)) ∧
+    scoreCheck r p ≠ .negated := by
+  unfold scoreCheck
+  split <;> simp_all [(thresholdEffect ..).2.1]
+
+/-- 只检验由拒交材料的特定内容证明“纠错能改变本笔技术结果”的两条路径。
+未成立不排除其他证明方法，亦不排除数个独立充分原因。 -/
+def switchSupport (r : SecretReading) (p : ScoringProof) :=
+  (actualUse r p).and ((viaWeights r p).or ((viaRerun r p).and (scoreCheck r p)))
+
+theorem switchBounds (r : SecretReading) (p : ScoringProof) :
+    (actualUse r p = .established ↔ p.used = .established ∨
+      p.used = .undetermined ∧ fileSupport r p.route = .established) ∧
+    (switchSupport r p = .established ↔
+      actualUse r p = .established ∧
+      ((fileSupport r p.weights = .established ∧ p.calibrated = .established ∧
+        p.rule.base < p.rule.cut ∧ p.rule.cut ≤ p.rule.base + p.rule.extra) ∨
+       (fileSupport r p.rerun = .established ∧ p.matched = .established ∧
+        scoreCheck r p = .established))) ∧
+    (switchSupport r p = .negated ↔ actualUse r p = .negated ∨
+      (viaWeights r p = .negated ∧ viaRerun r p = .negated)) := by
+  refine ⟨(findingBounds ..).1, ?_, ?_⟩
+  · simp [switchSupport, viaWeights, viaRerun, FactStatus.and_eq_established_iff,
+      FactStatus.or_eq_established_iff, FactStatus.ofBool_eq_established_iff,
+      (thresholdEffect ..).1, and_assoc]
+  · simp [switchSupport, FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff,
+      (scoreCheckBounds ..).2]
+
+/-- 在权重路线以外，究竟何时拒交已有重算结果能够补上关键一环？ -/
+theorem rerunPivot (r : SecretReading) (p : ScoringProof) :
+    let absent := { p with rerun := { p.rerun with existsAtRequest := .negated } }
+    (switchSupport r p = .established ∧ switchSupport r absent ≠ .established) ↔
+      actualUse r p = .established ∧ viaWeights r p ≠ .established ∧
+      fileSupport r p.rerun = .established ∧ p.matched = .established ∧
+      scoreCheck r p = .established := by
+  have h := (unavailableFiles r p.rerun).1
+  have hn : fileSupport r { p.rerun with existsAtRequest := .negated } = .negated :=
+    (fileSupportBounds ..).2.mpr (.inl h)
+  dsimp only
+  simp only [ne_eq, switchSupport, viaRerun,
+    FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff]
+  have hu : actualUse r { p with rerun := { p.rerun with existsAtRequest := .negated } } =
+      actualUse r p := rfl
+  have hw : viaWeights r { p with rerun := { p.rerun with existsAtRequest := .negated } } =
+      viaWeights r p := rfl
+  have hc : scoreCheck r { p with rerun := { p.rerun with existsAtRequest := .negated } } =
+      scoreCheck r p := rfl
+  rw [hu, hw, hc, hn]
+  grind
+
+
+/-- 本案明确由主张者证明该项时，穷尽举证仍真伪不明才按未证处理。
+返回的是诉讼上的证明结果，未证不表示历史上没有发生。 -/
+def claimItem (closed : Bool) (x : FactStatus) : FactStatus :=
+  if closed && x == .undetermined then .negated else x
+
+theorem claimItemBounds (b : Bool) (x : FactStatus) :
+    (claimItem b x = .established ↔ x = .established) ∧
+    (claimItem b x = .negated ↔ x = .negated ∨ b = true ∧ x = .undetermined) ∧
+    (claimItem true x = .negated ↔ x ≠ .established) := by
+  cases b <;> cases x <;> decide
+
+structure DecisionCase where
+  actor : Participant
+  record : ScoringProof
+  afterFront : FactStatus
+  wrong : FactStatus
+  additional : FactStatus
+  deriving Repr
+
+def decisionLink (r : SecretReading) (c : DecisionCase) :=
+  completeFinding c.actor.link
+    (((switchSupport r c.record).and c.record.carried).and c.record.damageLink)
+
+theorem linkBounds (r : SecretReading) (c : DecisionCase) :
+    (decisionLink r c = .established ↔ c.actor.link = .established ∨
+      c.actor.link = .undetermined ∧ switchSupport r c.record = .established ∧
+      c.record.carried = .established ∧ c.record.damageLink = .established) ∧
+    (decisionLink r c = .negated ↔ c.actor.link = .negated) := by
+  simp [decisionLink, (findingBounds ..).1, (findingBounds ..).2.1,
+    FactStatus.and_eq_established_iff, and_assoc]
+
+/-- 聚焦旧评分可供调用、是否实际采用有争议的情形。分别标记采用与因果
+的审理是否终结、无过错举证是否终结。案情摘要未载时不当作已经审结。 -/
+def decisionActor (r : SecretReading) (c : DecisionCase) (b : Bool) :=
+  { c.actor with link := claimItem b (decisionLink r c) }
+
+def decisionReplay (r : SecretReading) (c : DecisionCase) (b : Bool) : Replay :=
+  ⟨c.afterFront, .decision .negated .established (claimItem b (actualUse r c.record)),
+    c.wrong, c.additional⟩
+
+def decisionPayment (a : Allocation) (r : SecretReading) (c : DecisionCase) (b : Bool)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) (closed : Bool) :=
+  relayPayment a s (decisionActor r c b) (decisionReplay r c b) m w closed
+
+def decisionProof (r : SecretReading) (c : DecisionCase) : Prop :=
+  c.afterFront = .established ∧ actualUse r c.record = .established ∧
+  c.wrong = .established ∧ c.actor.processor = .established ∧
+  participation c.actor.own c.actor.relation = .established ∧
+  c.actor.infringed = .established ∧ c.additional = .established ∧
+  decisionLink r c = .established
+
+theorem decisionProofIff (r : SecretReading) (c : DecisionCase) (b : Bool) :
+    relayProof (decisionActor r c b) (decisionReplay r c b) ↔ decisionProof r c := by
+  simp [relayProof, decisionActor, decisionReplay, usedOld, decisionProof,
+    FactStatus.negated_or, FactStatus.established_and, (claimItemBounds ..).1]
+
+/-- 过错举证的两种解释均以采用、侵害、因果和增量损害等已证为前提。
+仅在无过错举证终结后，两说才可能因尽责与否未查明而分开。 -/
+theorem decisionBurdens (r : SecretReading) (c : DecisionCase) (b : Bool)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) (closed : Bool) :
+    (decisionPayment .faultOnly r c b s m w true = .established ↔
+      decisionProof r c ∧ ¬ (relayGap s m = .negated ∧ w = .established)) ∧
+    (decisionPayment .separate r c b s m w closed = .established ↔
+      decisionProof r c ∧ relayGap s m = .established ∧ w = .established) ∧
+    (decisionPayment .faultOnly r c b s m w closed = .established ∧
+      decisionPayment .separate r c b s m w closed ≠ .established ↔
+      decisionProof r c ∧ (relayGap s m = .undetermined ∨ w ≠ .established) ∧ closed = true) := by
+  unfold decisionPayment
+  rw [relayAtClose, (relayAllocation ..).2, (relayAllocation ..).1, decisionProofIff]
+  simp
+
+/-- 即使已证明被告未尽责，实际采用或因果在举证终结后仍未证，
+两种解释均不能触发此项赔偿。拒交行为本身没有进入过错判断。 -/
+theorem causalShortfall (r : SecretReading) (c : DecisionCase)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) (closed : Bool)
+    (h : actualUse r c.record ≠ .established ∨ decisionLink r c ≠ .established) :
+    decisionPayment .faultOnly r c true s m w closed = .negated ∧
+    decisionPayment .separate r c true s m w closed = .negated := by
+  have hn : relayPayment .faultOnly s (decisionActor r c true) (decisionReplay r c true)
+      m w closed = .negated := by
+    rw [(relayBounds ..).2]
+    simp only [decisionActor, decisionReplay, usedOld, FactStatus.negated_or,
+      FactStatus.established_and, (claimItemBounds true _).2.2]
+    grind
+  refine ⟨hn, ?_⟩
+  change (relayPayment .faultOnly s (decisionActor r c true) (decisionReplay r c true)
+    m w closed).and (provenOmission (careFinding (relayGap s m).not w closed)) = .negated
+  exact (FactStatus.and_eq_negated_iff ..).mpr (.inl hn)
+
+
+/-- 把确属秘密均可拒交改为个案审查。什么情形下才会新增赔偿触发？
+其余条件都成立时，旧解释下还欠缺采用证明，或只能靠本次推认补足因果。 -/
+theorem decisionDifference (c : DecisionCase) (b : Bool)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) :
+    (decisionPayment .faultOnly .contextual c b s m w true = .established ∧
+      decisionPayment .faultOnly .automatic c b s m w true ≠ .established) ↔
+      decisionProof .contextual c ∧ ¬ (relayGap s m = .negated ∧ w = .established) ∧
+      (actualUse .automatic c.record ≠ .established ∨
+       c.actor.link = .undetermined ∧ switchSupport .automatic c.record ≠ .established) := by
+  simp only [ne_eq, (decisionBurdens _ _ _ _ _ _ true).1, decisionProof, (linkBounds ..).1]
+  grind
+
+/-- 三行分别固定首次处理。以下只改变后续处理的证据或尽责事实。
+权重与实际路径合用、路径与既存重算合用都可能够。分别撤掉一道条件再审。 -/
+def decisionTest (f : Facts) : Prop :=
+  let y := FactStatus.established
+  let n := FactStatus.negated
+  let u := FactStatus.undetermined
+  let doc : DecisionFile := ⟨y, y, y, .withheld, ⟨y, y, n, n⟩, y, y, y, y⟩
+  let missing := { doc with existsAtRequest := n }
+  let q : ScoringProof := ⟨doc, doc, missing, u, ⟨55, 5, 60⟩, y, y, y, y⟩
+  let other := { q with weights := missing, rerun := doc }
+  let actor : Participant := ⟨y, y, .independent, y, u⟩
+  let m : FollowUp := ⟨n, y, y, n, y, y, u, y, y⟩
+  let trial := fun r p a v b s =>
+    decisionPayment s r ⟨a, p, y, y, y⟩ b .riskBased v y true
+  let pay := fun p => trial .contextual p actor m true .faultOnly
+  candidate .aligned f = y ∧ damages { f with noFaultShown := y } = u ∧
+  pay q = y ∧ trial .automatic q actor m true .faultOnly = n ∧
+  pay { q with route := missing } = n ∧ pay { q with weights := missing } = n ∧
+  pay { q with calibrated := u } = n ∧ pay { q with rule := ⟨60, 5, 60⟩ } = n ∧
+  switchSupport .contextual { q with rule := ⟨60, 5, 60⟩, rerun := doc } = u ∧
+  pay { q with weights := { doc with adopted := n } } = n ∧
+  pay { q with route := { doc with plea := ⟨y, n, y, n⟩ } } = n ∧
+  pay other = y ∧ pay { other with matched := n } = n ∧
+  pay { other with route := missing } = n ∧ pay { other with carried := n } = n ∧
+  pay { other with damageLink := u } = n ∧ pay { other with used := n } = n ∧
+  trial .contextual { other with matched := u } actor m false .faultOnly = u ∧
+  trial .contextual q { actor with own := n } m true .faultOnly = n ∧
+  trial .contextual q actor { m with pursued := y } true .faultOnly = u ∧
+  trial .contextual q actor m true .separate = n ∧
+  trial .contextual q actor { m with pursued := n } true .separate = y ∧
+  trial .automatic { q with used := y } { actor with link := y } m true .faultOnly = y
+
+theorem threeDecisionTests :
+    decisionTest (row true false false) ∧ decisionTest (row true false true) ∧
+    decisionTest (row true true true) := by
+  constructor
+  · unfold decisionTest
+    decide
+  constructor <;> unfold decisionTest <;> decide
+
 end CnLaw.Findings.PublicInformationLiability
