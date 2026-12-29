@@ -325,6 +325,89 @@ Once the other elements hold, compare the presumption of fault alone with an add
 - In [the Beijing Internet Court case reported on Li](https://zscqj.beijing.gov.cn/zscqj/zwgk/mtfb/743701448/index.html), the platform failed to connect the filed algorithm to the specific finding or justify its human review. The court found a breach of contract. In [the Hangzhou Internet Court account of Xue](https://m.thepaper.cn/newsDetail_forward_22998211), waybill evidence and logs reopened causal uncertainty over the alleged leak. The claim failed. In [Xu's credit case](https://www.hncourt.gov.cn/public/detail.php?id=166280), decided before the PIPL took effect, the appeal court upheld the order requiring the bank to help Xu remove the overdue entry and awarded CNY 1,500 in expenses. None resolves this combination of scoring records and art 69.
 - For comparison, [CJEU C-203/22, paras 61, 62 and 76](https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A62022CJ0203), treats input variation as one possible explanation and places the balancing of secrecy and access with the authority or court. This supplies no duty here to create a rerun.
 
+## Who can be asked to rerun a model when no comparison exists?
+
+Take R2 above. The platform kept the original model and inputs but never ran it with the error corrected. **A court can require assistance with inspecting the existing system. Whether it can direct the operator to carry out a particular test remains open.** Control alone supplies no duty to draft a favourable expert opinion for the opponent.
+
+### Identify the object of the request
+
+- An output may already exist even if nobody exported it. Identify the record, its existence at the relevant time and who controls it. [Evidence Provisions, arts. 14, 15, 45–48, 95 and 99](https://www.court.gov.cn/zixun/xiangqing/212721.html) cover electronic data, document production and inferences about content. A test never performed has no prior result to infer. If a locked system also hides a log, identify the log, the alleged content and the refusal separately (`requestedBounds`).
+- Under the [Civil Procedure Law, arts. 67, 70, 71, 79, 80, 83 and 84](https://ipc.court.gov.cn/zh-cn/news/view-6231.html), the court can investigate and inspect. Relevant persons and entities notified by the court must protect the site and assist. Nonattendance does not stop the inspection. The inspector must record its conduct and results. Consider preservation before a changing system loses its state. The court may involve an appraiser and, where necessary, require an appraisal on site. The appraiser authors the opinion ([CPL Interpretation, arts. 90, 96, 110, 121 and 124](https://ipc.court.gov.cn/zh-cn/news/view-6228.html), `inspectionSeparation`).
+- [Evidence Provisions, arts. 30–36, 43, 66, 85 and 93](https://enipc.court.gov.cn/zh-cn/news/view-6230.html) distinguish guidance, applications, appointment on the court’s initiative in specified cases and the appraiser’s authority. The commission identifies the issue, scope, purpose and deadline. Court permission is required for the appraiser to collect evidence, inspect or question. Under [SPC document Fa (2020) 202, points 1–5](https://www.court.gov.cn/fabu/xiangqing/247691.html), no commission is warranted if ordinary inquiry or inspection suffices. A seriously disputed method requires a reliability review. The court warns of inadequate materials, arranges examination by the parties and resolves disputes over the materials. Where contact is impossible, service is by public notice or a party waives examination, the collegiate panel must confirm the materials. Legal attribution remains for the court (`trialScreenBounds`).
+- [Ministry of Justice classification for appraisal of audiovisual materials, arts. 17–20](https://sft.hubei.gov.cn/fbjd/tzgg/202007/t20200706_2499466.shtml) separates retrieval and recovery, authenticity and functional analysis. The [2018 software functionality specification, sections 3, 4.3 and 5](https://www.moj.gov.cn/pub/sfbgw/zwfw/zwfwbgxz/202101/1565871234482093678.pdf#page=4) describes how examiners plan a test, set up the environment, prepare inputs, run the software and log outputs. It supplies a method. Compulsion requires a legal basis. [SPC guidance on AI disputes, points 17–18](https://www.court.gov.cn/zixun/xiangqing/511101.html) likewise separates withheld data, technical assistance and reliability.
+
+The narrow reading allows retrieval and necessary protected access for the examiner. The wider reading adds a feasible paired run only where the court specifies its scope, an appraiser directs it and the operator’s own action is indispensable. Neither covers developing a replacement model or writing the opinion. This example involves a disputed method. Necessity, safety and confidentiality need concrete support. “No” only excludes the particular demand tested (`pairBounds`, `assistanceRange`, `assistanceDifference`).
+
+### Who bears the consequences of refusal?
+
+Under Evidence Provisions art. 31(1), failure to apply or prepay on time counts as abandonment of the application. Assume both were timely. We reuse the [withholding branch in paragraph 2](../../../../CnLaw/Semantics/Procedural/CivilProcedure/AppraisalApplication.lean). The refusing party must bear proof of the fact requiring appraisal. Withholding relevant materials must leave that very fact unascertainable. **The party fails to prove its own point. The opponent gains no specified test result from that alone.** Article 95 separately examines the proponent’s burden, a specific adverse allegation, control by the opposing party and unjustified withholding. Adoption remains discretionary (`supplyBounds`, `independentLoss`, `refusalLimits`).
+
+Reading I covers existing materials. II adds denial of the only route to those materials. III would also include a necessary comparison sample produced by the supervised run. III requires a further argument that running a test counts as supplying material, even if the operator owes assistance (`scopeBounds`, `suppliedObjectDifference`, `accessWithoutReport`, `rerunLimits`).
+
+Each row tests one demand. Narrow and wider refer to specific assistance. Article 95 concerns permission to infer existing content. I–III concern the refusing party’s failure of proof. Assume withholding within the specified period and require lack of justification. Without that last condition all three final cells in T-A7 would read Yes, other facts held fixed. The code imposes no separate timing condition on withholding and leaves that question open (`reasonDifference`). Unless indicated, the refusing party bears proof of the appraisal issue and its opponent does not. Only the proponent bears it in T-A1, T-A2, T-A4, T-A9 and T-C2. The scope of the demand and excuses for noncompliance are separate inputs. In T-A7 an otherwise proper demand meets a distinct justification.
+
+| Test | Demand and facts | Narrow | Wider | Art. 95 | I | II | III |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T-A1 | Only the never-produced result is sought | No | No | No | No | No | No |
+| T-A2 | Existing output uncertain | Open | Open | Open | No | No | No |
+| T-A3 | Log withheld, holder bears proof | Yes | Yes | No | Yes | Yes | Yes |
+| T-A4 | Same log, only opponent bears proof | Yes | Yes | Yes | No | No | No |
+| T-A6 | Fact established elsewhere | Yes | Yes | No | No | No | No |
+| T-A7 | Justified withholding | Yes | Yes | No | No | No | No |
+| T-A8 | Withholding did not cause uncertainty | Yes | Yes | No | No | No | No |
+| T-A9 | Non-party entity obstructs court inquiry | Yes | Yes | No | No | No | No |
+| T-B1 | Sole access to original blocked | Yes | Yes | No | No | Yes | Yes |
+| T-B2 | Equivalent read-only copy available | No | No | No | No | No | No |
+| T-C1 | Only the run refused, operator bears proof | No | Yes | No | No | No | Yes |
+| T-C2 | Only the claimant bears causation | No | Yes | No | No | No | No |
+| T-C3 | Operator’s burden unresolved | No | Yes | No | No | No | Open |
+| T-C4 | Historical environment irrecoverable | No | No | No | No | No | No |
+| T-C5 | Build a replacement model | No | No | No | No | No | No |
+| T-C6 | Operator to author expert opinion | No | No | No | No | No | No |
+| T-C7 | Inspection alone suffices | No | No | No | No | No | No |
+| T-C8 | Reliability open | No | Open | No | No | No | Open |
+
+Evidence Provisions art. 66 and CPL Interpretation art. 110 concern personal attendance, undertakings and questioning. Refusal to run the model alone falls outside these acts. The court still evaluates all available evidence and the authenticity of electronic data under Evidence Provisions arts. 85 and 93.
+
+T-A9 requires a separate finding that an entity obliged to assist refused or obstructed the court’s investigation. Under CPL art. 117(1)(1), the court must order compliance and may fine the entity. A private request by an appraiser, nonattendance or a failed test alone will not do. A third party holding data remains a non-party (`orderBounds`, `outsideOperator`). Where the [General Rules of Judicial Appraisal Procedure, arts. 12, 24 and 29](https://www.moj.gov.cn/policyManager/attach/downloadFile?realfilename=021647d7281f46d6a4d3f687bdbce112-2021-12-28.pdf) apply, the institution may terminate with written reasons if the commissioning party’s breach, the examinee’s refusal or serious interference prevents continuation. Identify the roles first. Termination does not allocate proof (`terminationBounds`).
+
+### What can a new test prove about the past?
+
+A score of 60 or more still means denial. Correct only the error and its dependent features. Hold the historical version, threshold, other inputs and execution conditions fixed within each pair. Cover all relevant states and reproduce the original denial in each. All must yield acceptance after correction to support a switch, or all must still deny to support no switch. No runs, failed reproduction or diverging results leave the question open. Even a recording of a non-repeatable test may fail to establish historical conditions. This conservative sufficiency test leaves the legal standard under CPL Interpretation art. 108 intact (`pairResultBounds`, `mixedTrials`, `reportBounds`).
+
+Use admissible materials and a result examined by the parties and accepted by the court. An inconclusive test preserves prior findings. A direct conflict between credible technical accounts calls for further inquiry. A run alone cannot establish actual historical use, transmission to the final decision or the particular incremental loss (`examinedBounds`, `noNewResult`, `newLink`).
+
+“New test” asks whether the technical outcome changes. “Switch supported” combines the old and new evidence with actual use. Lack of support alone does not prove an unchanged result. The last two columns use the close-of-proof convention above. Unless stated otherwise, actual use, transmission and the loss connection are proved, the full causal link has no independent proof, and diligence remains unresolved.
+
+| Test | Change | New test | Switch supported | Link | Fault only | Separate proof |
+| --- | --- | --- | --- | --- | --- | --- |
+| T-C13 | No trial, link proved independently | Open | No | Yes | Triggered | Failed |
+| T-C14 | Only diligence defence fails | Open | No | Open | Failed | Failed |
+| T-C15 | Omission proved, link missing | Open | No | Open | Failed | Failed |
+| T-D1 | 60 before, 55 after | Yes | Yes | Yes | Triggered | Failed |
+| T-D2 | 65 before, 60 after | No | No | Open | Failed | Failed |
+| T-D3 | Original inputs give 59 | Open | No | Open | Failed | Failed |
+| T-D4 | Both denial states possible | Open | No | Open | Failed | Failed |
+| T-D5 | Favourable run, coverage open | Open | No | Open | Failed | Failed |
+| T-D6 | Historical version open | Open | No | Open | Failed | Failed |
+| T-D10 | Historical use open | Yes | Open | Open | Failed | Failed |
+| T-D11 | Independent human denial | Yes | Yes | Open | Failed | Failed |
+| T-D12 | Link to extra loss open | Yes | Yes | Open | Failed | Failed |
+| T-D13 | Verified rule conflicts with new trial | Yes | Open | Open | Failed | Failed |
+| T-D15 | Switch, diligence proved | Yes | Yes | Yes | Open | Failed |
+| T-D16 | Switch, omission proved | Yes | Yes | Yes | Triggered | Triggered |
+| T-D17 | All relevant states switch | Yes | Yes | Yes | Triggered | Failed |
+| T-D18 | No trial, original rule sufficient | Open | Yes | Yes | Triggered | Failed |
+
+T-C13 and T-C14 require a separate finding that withholding by this processor left a matter essential to its no-fault defence unresolved. [PIPL arts. 24, 55, 56 and 69](https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm) distinguish several matters. Article 24(3) allows an individual to seek an explanation of an automated decision with significant effects. Articles 55 and 56 require a prior assessment and at least three years of retention for assessment reports and processing records. Neither duty on its own requires a comparison to be precomputed for every decision. Presuming fault leaves causation to be proved. Failure to establish diligence would also fall short under a reading requiring the individual to prove the same omission (`examinedBurdens`, `failedTrialLimit`, `lossOnCare`, `threeAppraisalTests`).
+
+### Closest decisions
+
+- In the patent case [SPC IP Civil Appeal 1226 (2022)](https://ipc.court.gov.cn/zh-cn/news/view-4504.html), a driver from corporate email was loaded onto the same type of equipment at inspection. Version identity and the absence of modifications remained unproved. The court weighed contemporaneous notarised evidence. As in T-D6, a working demonstration leaves historical identity to be shown.
+- [SPC IP Civil Appeal 111 (2022)](https://ipc.court.gov.cn/zh-cn/news/view-5827.html) concerned blocked access to existing electronic accounts and an impaired audit, close to T-B1. In [SPC IP Civil Appeal 862 (2020)](https://enipc.court.gov.cn/zh-cn/news/view-1123.html), the court relied in part on video of the machinery and reversed the infringement finding. [SPC IP Sanctions Decision 1 (2021)](https://ipc.court.gov.cn/zh-cn/news/view-1133.html) still punished remote password invalidation and obstruction of an alternative operation. The decision relied in part on former CPL art. 111(1)(5). It did not directly apply current art. 117 or Evidence Provisions art. 31.
+- In the [Xiping court report](https://zmdzy.hncourt.gov.cn/public/detail.php?id=12867), the handwriting appraisal applicant withheld specimens and failed to pay. A loan note and witness testimony were also available. In the [Yuanzhou court report](https://yzq.nxfy.gov.cn/yzqfyxwzx/yzqfymtjj/202408/t20240805_5007356.html), the creditor applied and the opponent withheld fingerprints and signatures. It cites CPL Interpretation art. 90. Neither report supplies a docket number or establishes a general rule compelling new samples or assigning proof to whoever refuses.
+- The [IP Evidence Provisions, arts. 13 and 24–26](https://www.court.gov.cn/fabu/xiangqing/272241.html) and [Marriage and Family Interpretation I, art. 39](https://www.court.gov.cn/zixun/xiangqing/282071.html) have distinct scopes. The latter requires necessary evidence, no contrary evidence and refusal of parentage testing. No matching decision was verified inferring a change in an automated decision solely from refusal to rerun.
+
 ## Case calibration
 
 - Guangzhou Internet Court, [Li v D](https://m.thepaper.cn/newsDetail_forward_24315887), affirmed on appeal, RMB 800. Only R915 matches public professional details, excess scope, significant impact and no consent (`liProjection`). Provision to another handler also raises Article 23.

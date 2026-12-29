@@ -9,6 +9,9 @@ import CnLawNational.S.Economic.S064
 import CnLaw.Semantics.Economic.PersonalInformation.ImpactAssessment
 import CnLaw.Semantics.Economic.PersonalInformation.HandlingChain
 import CnLaw.Semantics.Procedural.CivilProcedure.GeneralEvidenceRefusal
+import CnLaw.Semantics.Procedural.CivilProcedure.AppraisalApplication
+import CnLaw.Semantics.Procedural.CivilProcedurePart1.Evidence
+import CnLaw.Semantics.Procedural.CivilProcedurePart1.PreservationCoercionAndFees
 
 /-!
 # 公开个人信息的再利用与损害赔偿
@@ -2974,5 +2977,497 @@ theorem threeDecisionTests :
   · unfold decisionTest
     decide
   constructor <;> unfold decisionTest <;> decide
+
+/-! ### 没有现成重算报告，能否要求协助检验？
+
+每次只问一项措施。本例控制人与受委托鉴定人分属不同主体。未制作成报告的
+已有电子输出仍可单独调取。开通访问、按方案执行一次试验、重建系统和
+代写意见是不同的行为，不能往回推成当时已经存在的输出。 -/
+
+open CnLaw.Semantics.Procedural.CivilProcedurePart1
+
+inductive TestStep where
+  | extract | unlock | rerun | rebuild | authorOpinion
+  deriving DecidableEq, Repr
+
+structure TestDemand where
+  step : TestStep
+  file : DecisionFile     -- 提取或开放访问时指向现有对象。其余步骤只用主体和回应
+  notified : FactStatus   -- 法院依法向该人调查或已通知其协助本次现场勘验
+  necessary : FactStatus  -- 此人实施这一具体操作不可替代
+  feasible : FactStatus   -- 能按要求操作，不需要重新开发
+  protectedSite : FactStatus  -- 范围已限缩，秘密、第三人信息与运行安全已妥善处理
+  technical : FactStatus  -- 与待证事实相关且有证明意义的专门性问题
+  simpler : FactStatus    -- 调查或一般勘验即可查明
+  reliable : FactStatus   -- 本例方法有争议，经审查具有科学可靠性
+  assigned : FactStatus   -- 法院已委托，确定配对取样方案，由鉴定人主持
+  deriving Repr
+
+/-- 仅核法〔2020〕202号第 1、2 点所选条件。通过不表示应当准许申请。 -/
+def trialScreen (d : TestDemand) :=
+  (d.technical.and d.simpler.not).and d.reliable
+
+/-- 第 95 条只检验本项请求的对象。若拒开系统也使原有日志不可取得，
+对该日志另建提取请求，另证实际拒交及理由。 -/
+def requestedInference (d : TestDemand) : FactStatus :=
+  match d.step with
+  | .extract => filePower .contextual d.file
+  | _ => .negated
+
+theorem requestedBounds (d : TestDemand) :
+    (requestedInference d = .established ↔
+      d.step = .extract ∧ filePower .contextual d.file = .established) ∧
+    (requestedInference d = .negated ↔
+      d.step ≠ .extract ∨ filePower .contextual d.file = .negated) ∧
+    (d.file.existsAtRequest = .negated → requestedInference d = .negated) := by
+  have h := (filePowerBounds .contextual d.file).2
+  cases e : d.step <;> simp [requestedInference, e] <;> grind
+
+theorem trialScreenBounds (d : TestDemand) :
+    (trialScreen d = .established ↔ d.technical = .established ∧
+      d.simpler = .negated ∧ d.reliable = .established) ∧
+    (trialScreen d = .negated ↔ d.technical = .negated ∨
+      d.simpler = .established ∨ d.reliable = .negated) := by
+  simp [trialScreen, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff, and_assoc, or_assoc]
+
+/-- 第 70、83 条的一般协助义务与争议中的具体操作范围分开。
+两说均准调取现有对象、在必要范围开放原系统。扩张说另纳入受控的配对运行。
+必要性、可行性与保护措施是检验具体要求的假设，未改写一般协助义务。 -/
+def siteStep (d : TestDemand) :=
+  FactStatus.all [d.notified, d.necessary, d.feasible, d.protectedSite]
+
+def controlledPair (d : TestDemand) :=
+  (siteStep d).and (d.assigned.and (trialScreen d))
+
+def existingObject (d : TestDemand) :=
+  d.file.existsAtRequest.and d.file.control
+
+def specificAid (includeRun : Bool) (d : TestDemand) : FactStatus :=
+  match d.step with
+  | .extract => d.notified.and (existingObject d)
+  | .unlock => (siteStep d).and (existingObject d)
+  | .rerun => if includeRun then controlledPair d else .negated
+  | .rebuild | .authorOpinion => .negated
+
+theorem pairBounds (d : TestDemand) :
+    (controlledPair d = .established ↔
+      d.notified = .established ∧ d.necessary = .established ∧
+      d.feasible = .established ∧ d.protectedSite = .established ∧
+      d.assigned = .established ∧ d.technical = .established ∧
+      d.simpler = .negated ∧ d.reliable = .established) ∧
+    (controlledPair d = .negated ↔
+      d.notified = .negated ∨ d.necessary = .negated ∨
+      d.feasible = .negated ∨ d.protectedSite = .negated ∨
+      d.assigned = .negated ∨ d.technical = .negated ∨
+      d.simpler = .established ∨ d.reliable = .negated) := by
+  simp [controlledPair, siteStep, FactStatus.all, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff, (trialScreenBounds d).1, (trialScreenBounds d).2,
+    and_assoc, or_assoc]
+
+theorem assistanceRange (d : TestDemand) (b : Bool) :
+    (specificAid b d = .established ↔
+      (d.step = .extract ∧ d.notified = .established ∧
+        d.file.existsAtRequest = .established ∧ d.file.control = .established) ∨
+      (d.step = .unlock ∧ siteStep d = .established ∧
+        d.file.existsAtRequest = .established ∧ d.file.control = .established) ∨
+      (d.step = .rerun ∧ b = true ∧ controlledPair d = .established)) ∧
+    (specificAid b d = .negated ↔
+      (d.step = .extract ∧ (d.notified = .negated ∨
+        d.file.existsAtRequest = .negated ∨ d.file.control = .negated)) ∨
+      (d.step = .unlock ∧ (siteStep d = .negated ∨
+        d.file.existsAtRequest = .negated ∨ d.file.control = .negated)) ∨
+      (d.step = .rerun ∧ (b = false ∨ controlledPair d = .negated)) ∨
+      d.step = .rebuild ∨ d.step = .authorOpinion) := by
+  cases e : d.step <;> cases b <;>
+    simp [specificAid, e, existingObject, FactStatus.and_eq_established_iff,
+      FactStatus.and_eq_negated_iff]
+
+theorem assistanceDifference (d : TestDemand) :
+    (specificAid true d = .established ∧ specificAid false d ≠ .established ↔
+      d.step = .rerun ∧ controlledPair d = .established) ∧
+    (specificAid true d ≠ specificAid false d ↔
+      d.step = .rerun ∧ controlledPair d ≠ .negated) := by
+  cases e : d.step <;> simp [specificAid, e]
+
+/-- 当事人拒绝到场不改变勘验模型的输出。即使具备勘验手续、鉴定人
+可以询问，仍要分别核对现场协助、调查配合及书面意见。 -/
+theorem inspectionSeparation (s : Evidence.Art83Facts) (a : Evidence.Art80Facts)
+    (i : Evidence.Art70Facts) :
+    Evidence.art83Model.expected { s with partyOrAdultFamilyRefusedToAttend := .established } =
+      Evidence.art83Model.expected { s with partyOrAdultFamilyRefusedToAttend := .negated } ∧
+    ((Evidence.art83Model.expected s).inspectionProcedureValid = .established ∧
+      (Evidence.art83Model.expected s).siteProtectionAssistanceMet ≠ .established ↔
+      s.inspectorShowedCourtCredentials = .established ∧
+      s.invitedLocalGrassrootsOrUnitRep = .established ∧
+      s.notifiedUnitOrPersonAssists ≠ .established) ∧
+    ((Evidence.art80Model.expected a).mayInquirePartiesAndWitnesses = .established ∧
+      (Evidence.art80Model.expected a).writtenOpinionFormCompliant ≠ .established ↔
+      a.isAppointedAppraiser = .established ∧ a.inquiryNecessary = .established ∧
+      (a.writtenOpinionSubmitted ≠ .established ∨ a.signedOrSealedOnOpinion ≠ .established)) ∧
+    ((Evidence.art70Model.expected i).cooperationDutyFulfilled = .established ↔
+      i.courtRequestsEvidenceFromUnitOrIndividual = .established ∧
+      i.unitOrIndividualCooperated = .established) := by
+  refine ⟨rfl, ?_⟩
+  simp only [Evidence.art83Model, Evidence.art80Model, Evidence.art70Model, LegalModel.literal,
+    FactStatus.and_eq_established_iff, ne_eq]
+  grind
+
+open PreservationCoercionAndFees in
+/-- 仅取第 117 条第 1 款第 1 项。须分别查明单位负协助义务以及拒绝或
+妨碍的是法院调查取证。鉴定人自行提出请求、试验失败均不直接代入。 -/
+def investigationOrder (unitDuty obstruction : FactStatus) :=
+  let r := art117Model.expected ⟨unitDuty,
+    fun | .obstructCourtInvestigation => obstruction | _ => .negated, .undetermined⟩
+  (r.mustOrderAssistanceFulfillment, r.fineAndJudicialSuggestionPermitted)
+
+theorem orderBounds (u o : FactStatus) :
+    investigationOrder u o = (u.and o, u.and o) := by
+  cases u <;> cases o <;> decide
+
+/-- 《司法鉴定程序通则》第 29 条第 1 款第 3 项所列一条终止路径。主体不得混同，
+不把算法运营者预设为鉴定委托人或被鉴定人。另有终止事由的情形单独审查。 -/
+def mayEndTest (clientBreach subjectRefusal interference cannotContinue : FactStatus) :=
+  ((clientBreach.or subjectRefusal).or interference).and cannotContinue
+
+theorem terminationBounds (x y z k : FactStatus) :
+    (mayEndTest x y z k = .established ↔
+      (x = .established ∨ y = .established ∨ z = .established) ∧ k = .established) ∧
+    (mayEndTest x y z k = .negated ↔
+      (x = .negated ∧ y = .negated ∧ z = .negated) ∨ k = .negated) := by
+  simp [mayEndTest, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff, and_assoc, or_assoc]
+
+/-- 第 31 条第 2 款的“相关材料”有多宽？只比较拒供支。第二说还纳入
+拒开唯一通道、实质阻断原有检材。第三说更进一步，把按既定方案采集的
+必要比对样本也算入。最后一步有争议，不能以能重跑为由推定。 -/
+inductive SupplyReading where
+  | existing | blocked | samples
+  deriving DecidableEq, Repr
+
+def materialScope (r : SupplyReading) (d : TestDemand) : FactStatus :=
+  match d.step with
+  | .extract => existingObject d
+  | .unlock => if r = .existing then .negated else specificAid false d
+  | .rerun => if r = .samples then controlledPair d else .negated
+  | .rebuild | .authorOpinion => .negated
+
+theorem scopeBounds (r : SupplyReading) (d : TestDemand) :
+    (materialScope r d = .established ↔
+      (d.step = .extract ∧ existingObject d = .established) ∨
+      (d.step = .unlock ∧ r ≠ .existing ∧ siteStep d = .established ∧
+        existingObject d = .established) ∨
+      (d.step = .rerun ∧ r = .samples ∧ controlledPair d = .established)) ∧
+    (materialScope r d = .negated ↔
+      (d.step = .extract ∧ existingObject d = .negated) ∨
+      (d.step = .unlock ∧ (r = .existing ∨ siteStep d = .negated ∨
+        existingObject d = .negated)) ∨
+      (d.step = .rerun ∧ (r ≠ .samples ∨ controlledPair d = .negated)) ∨
+      d.step = .rebuild ∨ d.step = .authorOpinion) := by
+  cases e : d.step <;> cases r <;>
+    simp [materialScope, specificAid, e, FactStatus.and_eq_established_iff,
+      FactStatus.and_eq_negated_iff]
+
+/-- 固定按期申请、预交，专查与本项鉴定相关的材料。原模型第四个输出
+不另限拒供期间或理由。回应由本项请求给出。另作须无正当理由的对照。
+a.bearsBurden 是拒绝者的证明责任，d.file.bears 是对方主张具体不利内容
+时的证明责任。二者须各自定位到待证事实。 -/
+def supplyLoss (r : SupplyReading) (checkExcuse : Bool)
+    (d : TestDemand) (a : AppraisalApplication.Facts) :=
+  let item := (litigationRefusal d.file.response).and (materialScope r d)
+  let facts := { a with
+    noApplication := .negated
+    noPrepayment := .negated
+    bearsBurden := d.file.party.and a.bearsBurden
+    refusalMaterials := item }
+  let loss := (AppraisalApplication.rules.expected facts).2.2.2.1
+  if checkExcuse then loss.and a.noJustificationRefusal else loss
+
+/-- 专门性与证明责任、事实未明、拒供和因果四组事实缺一不可。 -/
+def lossConditions (b : Bool) (d : TestDemand) (a : AppraisalApplication.Facts) : Prop :=
+  d.file.party = .established ∧ a.bearsBurden = .established ∧
+    a.factNeedsAppraisal = .established ∧ a.factUnascertained = .established ∧
+    d.file.response = .withheld ∧ a.refusalCausedFailure = .established ∧
+    (b = true → a.noJustificationRefusal = .established)
+
+theorem supplyBounds (r : SupplyReading) (b : Bool)
+    (d : TestDemand) (a : AppraisalApplication.Facts) :
+    (supplyLoss r b d a = .established ↔
+      lossConditions b d a ∧ materialScope r d = .established) ∧
+    (supplyLoss r b d a = .negated ↔
+      d.file.party = .negated ∨ a.bearsBurden = .negated ∨
+      a.factNeedsAppraisal = .negated ∨ a.factUnascertained = .negated ∨
+      d.file.response = .publicOnly ∨ d.file.response = .produced ∨
+      a.refusalCausedFailure = .negated ∨ materialScope r d = .negated ∨
+      b = true ∧ a.noJustificationRefusal = .negated) := by
+  cases b <;> cases h : d.file.response <;>
+    simp [supplyLoss, lossConditions, AppraisalApplication.rules, FactStatus.all,
+      h, litigationRefusal, FactStatus.and_negated, FactStatus.negated_and,
+      FactStatus.negated_or, FactStatus.and_established, FactStatus.established_and,
+      FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff, and_assoc, or_assoc] <;>
+    grind
+
+theorem suppliedObjectDifference (b : Bool) (d : TestDemand) (a : AppraisalApplication.Facts) :
+    (supplyLoss .blocked b d a = .established ∧ supplyLoss .existing b d a ≠ .established ↔
+      lossConditions b d a ∧ d.step = .unlock ∧ siteStep d = .established ∧
+        existingObject d = .established) ∧
+    (supplyLoss .samples b d a = .established ∧ supplyLoss .blocked b d a ≠ .established ↔
+      lossConditions b d a ∧ d.step = .rerun ∧ controlledPair d = .established) := by
+  cases h : d.step <;>
+    simp [ne_eq, (supplyBounds ..).1, (scopeBounds ..).1, h, and_assoc] <;> grind
+
+theorem reasonDifference (r : SupplyReading) (d : TestDemand) (a : AppraisalApplication.Facts) :
+    (supplyLoss r false d a = .established ∧ supplyLoss r true d a ≠ .established ↔
+      lossConditions false d a ∧ materialScope r d = .established ∧
+      a.noJustificationRefusal ≠ .established) := by
+  simp only [ne_eq, (supplyBounds ..).1, lossConditions]
+  grind
+
+/-- 同为拒交已有材料。本人须证明的事项真伪不明，可以只有举证不能。
+仅对方负担的具体不利内容有推认空间时，本人不因此负第 31 条的证明责任。 -/
+theorem independentLoss (d : TestDemand) (a : AppraisalApplication.Facts)
+    (step : d.step = .extract) (held : existingObject d = .established) :
+    (lossConditions true d a → d.file.bears = .negated →
+      supplyLoss .existing true d a = .established ∧ requestedInference d = .negated) ∧
+    (filePower .contextual d.file = .established → a.bearsBurden = .negated →
+      requestedInference d = .established ∧ supplyLoss .existing true d a = .negated) := by
+  constructor
+  · intro h n
+    exact ⟨(supplyBounds ..).1.mpr ⟨h, by simp [materialScope, step, held]⟩,
+      (requestedBounds ..).2.1.mpr (.inr ((filePowerBounds ..).2.mpr (by simp [n])))⟩
+  · intro h n
+    exact ⟨(requestedBounds ..).1.mpr ⟨step, h⟩, (supplyBounds ..).2.mpr (by simp [n])⟩
+
+/-- 其他证据已查明该事实或拒绝并非不能查明的原因时，排除拒供支。 -/
+theorem refusalLimits (r : SupplyReading) (b : Bool)
+    (d : TestDemand) (a : AppraisalApplication.Facts) :
+    supplyLoss r b d { a with bearsBurden := .negated } = .negated ∧
+    supplyLoss r b d { a with factUnascertained := .negated } = .negated ∧
+    supplyLoss r b d { a with refusalCausedFailure := .negated } = .negated ∧
+    (supplyLoss r b d { a with bearsBurden := .undetermined } ≠ .established) := by
+  simp [ne_eq, (supplyBounds ..).1, (supplyBounds ..).2, lossConditions]
+
+/-- 在功能解释下，拒开唯一通道可使本人的待证事项举证不能。
+本项请求针对操作，不需要假定第 95 条下已有可推认内容。 -/
+theorem accessWithoutReport (d : TestDemand) (a : AppraisalApplication.Facts)
+    (step : d.step = .unlock) (h : lossConditions true d a)
+    (locked : existingObject d = .established) (need : siteStep d = .established) :
+    requestedInference d = .negated ∧ supplyLoss .existing true d a = .negated ∧
+    supplyLoss .blocked true d a = .established := by
+  simp [(requestedBounds ..).2.1, (supplyBounds ..).2, (supplyBounds ..).1,
+    (scopeBounds ..).1, (scopeBounds ..).2, step, h, need, locked]
+
+/-- 先前没有重算结果。即使按最广的材料解释，拒绝者对该事项不负举证
+责任，或另有证据已使该事实查清，仍不能据此让其承担举证不能后果。 -/
+theorem rerunLimits (d : TestDemand) (a : AppraisalApplication.Facts) (b : Bool)
+    (step : d.step = .rerun) :
+    requestedInference d = .negated ∧ supplyLoss .blocked b d a = .negated ∧
+    (supplyLoss .samples b d a = .established ↔
+      lossConditions b d a ∧ controlledPair d = .established) := by
+  simp [(requestedBounds ..).2.1, (supplyBounds ..).2, (supplyBounds ..).1,
+    (scopeBounds ..).1, (scopeBounds ..).2, step]
+
+/-- 案外运维单位应否协助、是否妨碍法院调查须另查。即使两项均已认定，
+也不能让案外单位承担本案当事人的两种证据后果。 -/
+theorem outsideOperator (d : TestDemand) (a : AppraisalApplication.Facts)
+    (r : SupplyReading) (b : Bool) (party : d.file.party = .negated) :
+    requestedInference d = .negated ∧ supplyLoss r b d a = .negated ∧
+    investigationOrder .established .established = (.established, .established) := by
+  simp [(requestedBounds ..).2.1, (filePowerBounds ..).2, (supplyBounds ..).2,
+    party, orderBounds, FactStatus.established_and]
+
+/-- 鉴定人新做的配对试验。每一项给出同一可行运行状态的两次分数，
+只变错项及其派生值。以下是保守的技术充分性测试，不设定法定证明标准。
+空集、不能复现原拒绝、不同状态给出相反答案，都不足以下结论。 -/
+def pairResult (xs : List ScoreRule) : FactStatus :=
+  match xs with
+  | [] => .undetermined
+  | q :: qs =>
+    if (q :: qs).all switches then .established
+    else if (q :: qs).all (fun t => denies t false) then .negated
+    else .undetermined
+
+theorem pairResultBounds (xs : List ScoreRule) :
+    (pairResult xs = .established ↔ xs ≠ [] ∧
+      ∀ q ∈ xs, q.base < q.cut ∧ q.cut ≤ q.base + q.extra) ∧
+    (pairResult xs = .negated ↔ xs ≠ [] ∧ ∀ q ∈ xs, q.cut ≤ q.base) := by
+  cases xs with
+  | nil => simp [pairResult]
+  | cons q qs =>
+    have eqv (t : ScoreRule) := (thresholdEffect t).1
+    have under (t : ScoreRule) : denies t false = true ↔ t.cut ≤ t.base := by
+      simp [denies]
+    simp only [pairResult, List.all_eq_true, eqv, under, List.forall_mem_cons, ne_eq,
+      List.cons_ne_nil, not_false_eq_true, true_and]
+    grind
+
+theorem mixedTrials (xs : List ScoreRule) (x y : ScoreRule)
+    (hx : x ∈ xs) (hy : y ∈ xs)
+    (a : x.base < x.cut) (b : y.cut ≤ y.base) :
+    pairResult xs = .undetermined := by
+  rw [FactStatus.eq_iff_established_and_negated]
+  have h := pairResultBounds xs
+  have ne : pairResult xs ≠ .established := fun e => (Nat.not_lt.mpr b) ((h.1.mp e).2 y hy).1
+  have nn : pairResult xs ≠ .negated := fun e => (Nat.not_le.mpr a) ((h.2.mp e).2 x hx)
+  simp [ne, nn]
+
+structure TrialReport where
+  states : List ScoreRule
+  sameVersion : FactStatus   -- 原模型、策略及阈值
+  isolated : FactStatus      -- 其他输入、环境及随机条件固定
+  covered : FactStatus       -- 相关运行状态已覆盖，不能挑一个有利的种子
+  materials : FactStatus     -- 鉴定材料依法可用，争议材料已由法院认定
+  credited : FactStatus      -- 质证后法院采纳并认定足以证明技术结果
+  deriving Repr
+
+def usableTrial (t : TrialReport) :=
+  FactStatus.all [t.sameVersion, t.isolated, t.covered, t.materials, t.credited]
+
+/-- 任何一项不足，留下待核。尤其不能把缺报告直接当作更正后仍拒绝。 -/
+def trialFinding (t : TrialReport) : FactStatus :=
+  if usableTrial t = .established then pairResult t.states else .undetermined
+
+theorem reportBounds (t : TrialReport) :
+    let ok := t.sameVersion = .established ∧ t.isolated = .established ∧
+      t.covered = .established ∧ t.materials = .established ∧ t.credited = .established
+    (trialFinding t = .established ↔ ok ∧ t.states ≠ [] ∧
+      ∀ q ∈ t.states, q.base < q.cut ∧ q.cut ≤ q.base + q.extra) ∧
+    (trialFinding t = .negated ↔ ok ∧ t.states ≠ [] ∧ ∀ q ∈ t.states, q.cut ≤ q.base) := by
+  have gate : usableTrial t = .established ↔ t.sameVersion = .established ∧
+      t.isolated = .established ∧ t.covered = .established ∧
+      t.materials = .established ∧ t.credited = .established := by
+    simp [usableTrial, FactStatus.all, FactStatus.and_eq_established_iff]
+  dsimp only
+  unfold trialFinding
+  split <;> simp_all only [(pairResultBounds ..).1, (pairResultBounds ..).2] <;> grind
+
+/-- 没有可用的新结论，沿用对既有材料的判断。新结论与已查明的权重
+推算或原有改判证据直接相反，技术问题待核。新试验不证明历史采用。 -/
+def examinedSwitch (p : ScoringProof) (t : TrialReport) : FactStatus :=
+  match trialFinding t with
+  | .undetermined => switchSupport .contextual p
+  | .established => (actualUse .contextual p).and (scoreCheck .contextual p)
+  | .negated => if switchSupport .contextual p = .established then
+      FactStatus.undetermined else FactStatus.negated
+
+theorem examinedBounds (p : ScoringProof) (t : TrialReport) :
+    (examinedSwitch p t = .established ↔
+      (trialFinding t = .undetermined ∧ switchSupport .contextual p = .established) ∨
+      (trialFinding t = .established ∧ actualUse .contextual p = .established ∧
+        scoreCheck .contextual p = .established)) ∧
+    (examinedSwitch p t = .negated ↔
+      (trialFinding t = .undetermined ∧ switchSupport .contextual p = .negated) ∨
+      (trialFinding t = .established ∧ actualUse .contextual p = .negated) ∨
+      (trialFinding t = .negated ∧ switchSupport .contextual p ≠ .established)) := by
+  cases h : trialFinding t <;>
+    simp [examinedSwitch, h, FactStatus.and_eq_established_iff,
+      FactStatus.and_eq_negated_iff, (scoreCheckBounds ..).2] <;> grind
+
+def examinedLink (c : DecisionCase) (t : TrialReport) :=
+  completeFinding c.actor.link
+    (((examinedSwitch c.record t).and c.record.carried).and c.record.damageLink)
+
+def examinedPayment (a : Allocation) (c : DecisionCase) (t : TrialReport) (closed : Bool)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) (faultClosed : Bool) :=
+  relayPayment a s { c.actor with link := claimItem closed (examinedLink c t) }
+    (decisionReplay .contextual c closed) m w faultClosed
+
+/-- 没有新结论时不增减原有证据效力。先前另证的因果仍可成立。 -/
+theorem noNewResult (c : DecisionCase) (t : TrialReport) (a : Allocation)
+    (b : Bool) (s : RelayReading) (m : FollowUp) (w : FactStatus) (k : Bool)
+    (h : t.states = [] ∨ usableTrial t ≠ .established ∨ pairResult t.states = .undetermined) :
+    examinedLink c t = decisionLink .contextual c ∧
+    examinedPayment a c t b s m w k = decisionPayment a .contextual c b s m w k := by
+  have v : trialFinding t = .undetermined := by
+    unfold trialFinding
+    split <;> rcases h with h | h | h <;> simp_all [pairResult]
+  have z : examinedSwitch c.record t = switchSupport .contextual c.record := by
+    simp [examinedSwitch, v]
+  simp [examinedPayment, decisionPayment, decisionActor, examinedLink, decisionLink, z]
+
+/-- 何时新试验第一次补足因果？原有认定必须待核，且需要实际采用、
+新技术结论、与已有规则相容、传到最终决定及另证损失联系。 -/
+theorem newLink (c : DecisionCase) (t : TrialReport) :
+    (examinedLink c t = .established ∧ decisionLink .contextual c ≠ .established ↔
+      c.actor.link = .undetermined ∧ switchSupport .contextual c.record ≠ .established ∧
+      trialFinding t = .established ∧ actualUse .contextual c.record = .established ∧
+      scoreCheck .contextual c.record = .established ∧ c.record.carried = .established ∧
+      c.record.damageLink = .established) := by
+  simp only [ne_eq, examinedLink, (findingBounds ..).1, (linkBounds ..).1,
+    FactStatus.and_eq_established_iff, (examinedBounds ..).1]
+  grind
+
+theorem examinedBurdens (c : DecisionCase) (t : TrialReport) (b : Bool)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) :
+    let common := c.afterFront = .established ∧ actualUse .contextual c.record = .established ∧
+      c.wrong = .established ∧ c.actor.processor = .established ∧
+      participation c.actor.own c.actor.relation = .established ∧
+      c.actor.infringed = .established ∧ c.additional = .established ∧
+      examinedLink c t = .established
+    (examinedPayment .faultOnly c t b s m w true = .established ↔
+      common ∧ ¬ (relayGap s m = .negated ∧ w = .established)) ∧
+    (examinedPayment .separate c t b s m w true = .established ↔
+      common ∧ relayGap s m = .established ∧ w = .established) := by
+  simp only [examinedPayment, relayAtClose, (relayAllocation ..).1, relayProof, decisionReplay,
+    usedOld, FactStatus.negated_or, FactStatus.established_and, (claimItemBounds ..).1, and_self]
+
+/-- 拒绝协助后没有做成试验。即便过错已证，不能填补审结仍欠的采用或因果。 -/
+theorem failedTrialLimit (c : DecisionCase) (t : TrialReport) (s : RelayReading)
+    (m : FollowUp) (w : FactStatus) (k : Bool) (h : t.states = [])
+    (missing : actualUse .contextual c.record ≠ .established ∨
+      decisionLink .contextual c ≠ .established) :
+    examinedPayment .faultOnly c t true s m w k = .negated ∧
+    examinedPayment .separate c t true s m w k = .negated := by
+  rw [(noNewResult c t .faultOnly true s m w k (.inl h)).2,
+    (noNewResult c t .separate true s m w k (.inl h)).2]
+  exact causalShortfall .contextual c s m w k missing
+
+/-- 限同一处理者，且拒供导致不能查明的恰为其无过错抗辩所需的事实。
+此对应关系须另证。审结仍未证明尽责，也没有证明遗漏时，两种分配分开。 -/
+theorem lossOnCare (d : TestDemand) (a : AppraisalApplication.Facts) (r : SupplyReading)
+    (c : DecisionCase) (t : TrialReport) (s : RelayReading) (m : FollowUp) (w : FactStatus)
+    (loss : supplyLoss r true d a = .established)
+    (same : a.factUnascertained = .established →
+      careFinding (relayGap s m).not w true = .unresolved) :
+    (examinedPayment .faultOnly c t true s m w true = .established ↔
+      relayProof { c.actor with link := claimItem true (examinedLink c t) }
+        (decisionReplay .contextual c true)) ∧
+    examinedPayment .separate c t true s m w true = .negated := by
+  have h := same (((supplyBounds ..).1.mp loss).1.2.2.2.1)
+  constructor
+  · rw [examinedPayment, (relayBounds ..).1]
+    cases g : relayGap s m <;> cases w <;> simp_all [FactStatus.not, careFinding]
+  · simp only [examinedPayment, relayPayment, h, provenOmission, FactStatus.and_negated]
+
+/-- 原三行仍限首次处理。假设没有既存重算输出，后来才做独立试验。
+纠错能否跨越阈值、能否复现、是否实际采用和原决定是否受影响分别撤换。 -/
+def appraisalTest (f : Facts) : Prop :=
+  let y := FactStatus.established
+  let n := FactStatus.negated
+  let u := FactStatus.undetermined
+  let missing : DecisionFile := ⟨y, n, y, .withheld, ⟨y, y, n, n⟩, y, y, y, y⟩
+  let x : ScoreRule := ⟨55, 5, 60⟩
+  let z : ScoreRule := ⟨60, 5, 60⟩
+  let t : TrialReport := ⟨[x], y, y, y, y, y⟩
+  let q : ScoringProof := ⟨missing, missing, missing, y, x, y, y, y, y⟩
+  let c : DecisionCase := ⟨⟨y, y, .independent, y, u⟩, q, y, y, y⟩
+  let m : FollowUp := ⟨n, y, y, n, y, y, u, y, y⟩
+  let pay := fun p v => examinedPayment .faultOnly { c with record := p } v true .riskBased m y true
+  candidate .aligned f = y ∧ damages { f with noFaultShown := y } = u ∧
+  decisionLink .contextual c = u ∧ pay q t = y ∧
+  pay q { t with states := [] } = n ∧ pay q { t with covered := u } = n ∧
+  pay q { t with states := [z] } = n ∧ pairResult [x, z] = u ∧
+  pairResult [⟨54, 5, 60⟩] = u ∧ pay { q with used := u } t = n ∧
+  pay { q with carried := n } t = n ∧ pay { q with damageLink := u } t = n ∧
+  examinedPayment .separate c t true .riskBased m y true = n ∧
+  examinedPayment .faultOnly c t true .riskBased { m with pursued := y } y true = u
+
+theorem threeAppraisalTests :
+    appraisalTest (row true false false) ∧ appraisalTest (row true false true) ∧
+    appraisalTest (row true true true) := by
+  constructor
+  · unfold appraisalTest
+    decide
+  constructor <;> unfold appraisalTest <;> decide
 
 end CnLaw.Findings.PublicInformationLiability
