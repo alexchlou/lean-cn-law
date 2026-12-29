@@ -130,7 +130,8 @@
         "CnLaw.Findings.PublicInformationLiability.pausedStillReview",
         "CnLaw.Findings.PublicInformationLiability.pausePivot",
         "CnLaw.Findings.PublicInformationLiability.crossedReadings",
-        "CnLaw.Findings.PublicInformationLiability.threeNoticeTests"
+        "CnLaw.Findings.PublicInformationLiability.threeNoticeTests",
+        "CnLaw.Findings.PublicInformationLiability.laterOutcomes"
       ],
       "target_citation": "《中华人民共和国民法典》第1036条第2项",
       "official_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html",

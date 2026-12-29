@@ -2238,4 +2238,18 @@ theorem threeNoticeTests :
     decide
   constructor <;> unfold noticeTest <;> decide
 
+/-- 请求、期间展示和新增损害等事实已证时，分别列出两种分配的全部输出。
+已证尽责和材料未载在第一列相同，在第二列不同。审结不明只在第一列触发。 -/
+theorem laterOutcomes (r : InterimReading) (d : ReviewPeriod) (a : Alert)
+    (h : Increment) (w : FactStatus) (b : Bool) (hp : laterProof d h) :
+    (laterPayment r d a h w b, laterSeparate r d a h w b) =
+      match careFinding (interimGap r a).not w b with
+      | .diligent => (.undetermined, .negated)
+      | .omitted => (.established, .established)
+      | .unresolved => (.established, .negated)
+      | .unreported => (.undetermined, .undetermined) := by
+  obtain ⟨recvd, shown, wrong, invaded, loss, linked⟩ := hp
+  simp only [laterSeparate, laterPayment, recvd, shown, wrong, invaded, loss, linked]
+  cases careFinding (interimGap r a).not w b <;> rfl
+
 end CnLaw.Findings.PublicInformationLiability
