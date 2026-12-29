@@ -1,3 +1,5 @@
+import CnLaw.Semantics.Economic.PersonalInformation.Deletion
+import CnLaw.Semantics.CivilCommercial.Tort.OnlineInfringeNoticeLoop
 import CnLaw.Generated.CivilCommercial.CivilCodeTort
 import CnLaw.Generated.CivilCommercial.CivilCodePersonality
 import CnLaw.Semantics.Economic.PersonalInformation.PenaltyLiability
@@ -1874,5 +1876,366 @@ theorem threeOversightTests :
   · unfold oversightTest
     decide
   constructor <;> unfold oversightTest <;> decide
+
+/-! ## 收到纠错请求后，何时应先限制错误关联的展示？
+
+限同一委托方自己的输出。按请求到达、尚能阻止一次后续展示、
+该次展示及其新增损害分段。第 46 条的核实和纠错、第 8 条的临时防护
+与第 69 条赔偿分查。暂停只针对争议关联。其他独立停止事由另算。 -/
+
+open CnLaw.Generated.CivilCodePersonality CnLaw.Generated.CivilCodeTort
+  CnLawNational.S.Economic.S064 in
+theorem noticePaths :
+    sec_1037.live "1" ∧ sec_1195.live "2" ∧ s_8.live "1" ∧ s_21.live "1" ∧
+    s_44.live "1" ∧ s_46.live "1" ∧ s_46.live "2" ∧ s_47.live "2" ∧
+    s_50.live "1" ∧ s_59.live "1" ∧ s_69.live "1" := by decide
+
+/-- received 是本人就该条信息提出的更正或补充请求已经送达。
+核实不以先证明信息确有错误为条件。是否已有合理履行时间分别认定。
+评价到期时的履行事实，verified 取该时点是否已核实，迟来的履行不回填。 -/
+structure ReviewPeriod where
+  received : FactStatus
+  timeToCheck : FactStatus
+  timeToRepair : FactStatus
+  deriving Repr
+
+def checkDelay (d : ReviewPeriod) (r : Response) :=
+  (d.received.and d.timeToCheck).and r.verified.not
+
+def repairDelay (d : ReviewPeriod) (q : Quality) (r : Response) :=
+  (d.received.and (defect q)).and (d.timeToRepair.and r.correctedInTime.not)
+
+theorem reviewDelays (d : ReviewPeriod) (q : Quality) (r : Response) :
+    (checkDelay d r = .established ↔
+      d.received = .established ∧ d.timeToCheck = .established ∧ r.verified = .negated) ∧
+    (checkDelay d r = .negated ↔
+      d.received = .negated ∨ d.timeToCheck = .negated ∨ r.verified = .established) ∧
+    (repairDelay d q r = .established ↔ d.received = .established ∧
+      (q.inaccurate = .established ∨ q.incomplete = .established) ∧
+      d.timeToRepair = .established ∧ r.correctedInTime = .negated) ∧
+    (repairDelay d q r = .negated ↔ d.received = .negated ∨
+      (q.inaccurate = .negated ∧ q.incomplete = .negated) ∨
+      d.timeToRepair = .negated ∨ r.correctedInTime = .established) := by
+  simp [checkDelay, repairDelay, defect, FactStatus.and_eq_established_iff,
+    FactStatus.or_eq_established_iff, FactStatus.not_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.not_eq_negated_iff, and_assoc, or_assoc]
+
+/-- 有根据的请求，已到两个履行时点。与前节核实和及时更正的证明衔接。 -/
+theorem reviewCompleted (q : Quality) (r : Response) (h : defect q = .established) :
+    let d : ReviewPeriod := ⟨.established, .established, .established⟩
+    (checkDelay d r = .negated ∧ repairDelay d q r = .negated) ↔
+      responseCare r = .established := by
+  simp [checkDelay, repairDelay, responseCare, h, FactStatus.established_and,
+    FactStatus.not_eq_negated_iff, FactStatus.and_eq_established_iff]
+
+/-- 仅在日期顺序已查明时定位一次实际输出机会。first 是收到请求的时点，
+lag 是个案认定的合理反应间隔。达到边界即可反应。停止自生效时起阻断后续
+展示，none 表示已查明尚未停止。未查清的时间直接留待核实。 -/
+def exposedAt (first lag event : Nat) (stop : Option Nat) : Bool :=
+  decide (first + lag ≤ event) && stop.all (fun t => decide (event < t))
+
+theorem exposurePeriod (first lag event : Nat) (stop : Option Nat) :
+    exposedAt first lag event stop = true ↔
+      first + lag ≤ event ∧ ∀ t, stop = some t → event < t := by
+  cases stop <;> simp [exposedAt]
+
+theorem exposureEdges (first lag : Nat) :
+    exposedAt first (lag + 1) (first + lag) none = false ∧
+    exposedAt first lag (first + lag) none = true ∧
+    exposedAt first lag (first + lag) (some (first + lag)) = false ∧
+    exposedAt first lag (first + lag) (some (first + lag + 1)) = true := by
+  simp [exposedAt, Nat.add_assoc]
+
+/-- 比较两种解释。只问核实期间继续展示这一项指摘，不从第 46 条
+直接推出一律先暂停，也不以受托人提供日志为唯一核实办法。 -/
+inductive InterimReading where
+  | onWarning | onConfirmation
+  deriving DecidableEq, Repr
+
+structure Alert where
+  credible : FactStatus    -- 到本次输出前已有可识别的具体可信警讯
+  confirmed : FactStatus   -- 当时已确认错联，区别于后来查明的客观错误
+  risk : FactStatus        -- 继续展示有可预见、实质的权益风险
+  canPause : FactStatus    -- 及时暂停该关联可行且相称
+  other : FactStatus       -- 有其他可行相称、同等有效的保护办法
+  contained : FactStatus   -- 实际及时采取了足够的替代措施
+  deriving Repr
+
+def preventable (a : Alert) :=
+  a.risk.and ((a.canPause.or a.other).and a.contained.not)
+
+def interimGap (r : InterimReading) (a : Alert) :=
+  let signal := match r with
+    | .onWarning => a.confirmed.or a.credible
+    | .onConfirmation => a.confirmed
+  signal.and (preventable a)
+
+theorem protectionBounds (a : Alert) :
+    (preventable a = .established ↔ a.risk = .established ∧
+      (a.canPause = .established ∨ a.other = .established) ∧ a.contained = .negated) ∧
+    (preventable a = .negated ↔ a.risk = .negated ∨
+      (a.canPause = .negated ∧ a.other = .negated) ∨ a.contained = .established) := by
+  simp [preventable, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.not_eq_established_iff, FactStatus.and_eq_negated_iff,
+    FactStatus.or_eq_negated_iff, FactStatus.not_eq_negated_iff]
+
+theorem interimBounds (a : Alert) :
+    (interimGap .onWarning a = .established ↔
+      (a.confirmed = .established ∨ a.credible = .established) ∧
+      preventable a = .established) ∧
+    (interimGap .onWarning a = .negated ↔
+      (a.confirmed = .negated ∧ a.credible = .negated) ∨ preventable a = .negated) ∧
+    (interimGap .onConfirmation a = .established ↔
+      a.confirmed = .established ∧ preventable a = .established) ∧
+    (interimGap .onConfirmation a = .negated ↔
+      a.confirmed = .negated ∨ preventable a = .negated) := by
+  simp [interimGap, FactStatus.and_eq_established_iff, FactStatus.or_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff]
+
+theorem warningPivot (a : Alert) :
+    (interimGap .onWarning a = .established ∧
+      interimGap .onConfirmation a ≠ .established) ↔
+      a.credible = .established ∧ a.confirmed ≠ .established ∧
+      preventable a = .established := by
+  rw [(interimBounds a).1, ne_eq, (interimBounds a).2.2.1]
+  grind
+
+/-- 后次输出独立取证。exposed 指送达后已可合理反应时，错误关联仍对外展示。
+additional 只计未在首次损害中重复评价的新增部分。link 只问后次处理对该部分
+的因果关系。客观错误可在事后证明，无须当时已经确认。 -/
+structure Increment where
+  exposed : FactStatus
+  wrong : FactStatus
+  infringed : FactStatus
+  additional : FactStatus
+  link : FactStatus
+  deriving Repr
+
+def laterProof (d : ReviewPeriod) (h : Increment) : Prop :=
+  d.received = .established ∧ h.exposed = .established ∧ h.wrong = .established ∧
+  h.infringed = .established ∧ h.additional = .established ∧ h.link = .established
+
+/-- 沿用只对过错分配举证风险的读法。未确认、未能证明无过错和
+没有报道审结结论是三个不同的问题。w 只评价本次临时处置的证据。 -/
+def laterPayment (r : InterimReading) (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (w : FactStatus) (closed : Bool) :=
+  let finding := careFinding (interimGap r a).not w closed
+  (d.received.and (h.exposed.and h.wrong)).and
+    (article69Paragraph1.expected h.infringed (h.additional.and h.link)
+      (lackOfFault finding).not)
+
+theorem laterBounds (r : InterimReading) (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (w : FactStatus) (b : Bool) :
+    (laterPayment r d a h w b = .established ↔
+      laterProof d h ∧ ((interimGap r a = .established ∧ w = .established) ∨
+        ((interimGap r a = .undetermined ∨ w ≠ .established) ∧ b = true))) ∧
+    (laterPayment r d a h w b = .negated ↔ d.received = .negated ∨
+      h.exposed = .negated ∨ h.wrong = .negated ∨ h.infringed = .negated ∨
+      h.additional = .negated ∨ h.link = .negated) := by
+  simp [laterPayment, laterProof, article69Paragraph1_established_iff,
+    article69Paragraph1_negated_iff, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.not_eq_established_iff,
+    FactStatus.not_eq_negated_iff, FactStatus.not_eq_undetermined_iff,
+    (orgEvidence ..).2.2, and_assoc, or_assoc]
+
+/-- 已知审结且其余给付事实已证。证明不能与查明确有遗漏分别计入。 -/
+theorem atClose (r : InterimReading) (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (w : FactStatus) :
+    laterPayment r d a h w true = .established ↔
+      laterProof d h ∧ ¬ (interimGap r a = .negated ∧ w = .established) := by
+  rw [(laterBounds ..).1]
+  cases interimGap r a <;> cases w <;> simp
+
+/-- 两种解释仅改动警讯的效力。已确认说在审结时能阻断而警讯说新增触发，
+包括警讯或可防护性待核、负担人不能排除过错的情形。 -/
+theorem laterPivot (d : ReviewPeriod) (a : Alert) (h : Increment) (w : FactStatus) :
+    (laterPayment .onWarning d a h w true = .established ∧
+      laterPayment .onConfirmation d a h w true ≠ .established) ↔
+      laterProof d h ∧ w = .established ∧ a.confirmed = .negated ∧
+      a.credible ≠ .negated ∧ preventable a ≠ .negated := by
+  rw [atClose, ne_eq, atClose, (interimBounds a).2.1, (interimBounds a).2.2.2]
+  grind
+
+theorem confirmationImpliesWarning (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (w : FactStatus) (b : Bool) :
+    laterPayment .onConfirmation d a h w b = .established →
+    laterPayment .onWarning d a h w b = .established := by
+  cases b
+  · simp only [(laterBounds ..).1, (interimBounds a).2.2.1, (interimBounds a).1]
+    grind
+  · rw [atClose, atClose, (interimBounds a).2.2.2, (interimBounds a).2.1]
+    grind
+
+/-- 如果另把同一临时措施的遗漏列为个人须证明的事实，沿用前节的
+第二种分配。并列检验这一额外要求，不把它写成第 69 条的明文。 -/
+def laterSeparate (r : InterimReading) (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (w : FactStatus) (b : Bool) :=
+  (laterPayment r d a h w b).and (provenOmission (careFinding (interimGap r a).not w b))
+
+theorem laterAllocation (r : InterimReading) (d : ReviewPeriod) (a : Alert)
+    (h : Increment) (w : FactStatus) (b : Bool) :
+    (laterSeparate r d a h w b = .established ↔
+      laterProof d h ∧ interimGap r a = .established ∧ w = .established) ∧
+    (laterPayment r d a h w b = .established ∧
+      laterSeparate r d a h w b ≠ .established ↔ laterProof d h ∧
+        (interimGap r a = .undetermined ∨ w ≠ .established) ∧ b = true) := by
+  simp only [laterSeparate, FactStatus.and_eq_established_iff, (laterBounds ..).1,
+    (orgEvidence ..).2.1, FactStatus.not_eq_negated_iff, ne_eq]
+  grind
+
+/-- 另证遗漏时，改变给付触发所需的警讯及可防护性均须达到肯定状态。 -/
+theorem separatePivot (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (w : FactStatus) (b : Bool) :
+    (laterSeparate .onWarning d a h w b = .established ∧
+      laterSeparate .onConfirmation d a h w b ≠ .established) ↔
+      laterProof d h ∧ w = .established ∧ a.credible = .established ∧
+      a.confirmed ≠ .established ∧ preventable a = .established := by
+  rw [(laterAllocation ..).1, ne_eq, (laterAllocation ..).1, ← warningPivot]
+  grind
+
+/-- 只争最初核验与后续继续展示，不从某阶段的举证结果推出另一阶段。
+首次尽责证明阻断首次触发时，新增请求仍可成立。 -/
+theorem distinctClaims (f : Facts) (c : Checks) (p : FactStatus) (firstClosed : Bool)
+    (r : InterimReading) (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (w : FactStatus) (b : Bool) (hc : initialCare c = .established) (hp : p = .established) :
+    (proofTrigger .faultOnly f .established (careFrom c p firstClosed) ≠ .established ∧
+      laterPayment r d a h w b = .established) ↔
+      laterProof d h ∧ ((interimGap r a = .established ∧ w = .established) ∨
+        ((interimGap r a = .undetermined ∨ w ≠ .established) ∧ b = true)) := by
+  simp [careFrom, careFinding, hc, hp, (proofTrigger_iff ..).1, (laterBounds ..).1]
+
+/-- 同一输出在已知的有效暂停之后，或者尚来不及反应时，不能充作
+本次继续展示的赔偿根据。不回溯消灭之前已经发生的损害。 -/
+theorem effectivePause (r : InterimReading) (d : ReviewPeriod) (a : Alert)
+    (h : Increment) (w : FactStatus) (b : Bool) (first lag event stop : Nat)
+    (hx : event < first + lag ∨ stop ≤ event) :
+    laterPayment r d a
+      { h with exposed := .ofBool (exposedAt first lag event (some stop)) } w b =
+      .negated := by
+  apply (laterBounds ..).2.mpr
+  right
+  left
+  rw [FactStatus.ofBool_eq_negated_iff]
+  simp [exposedAt]
+  omega
+
+open CnLaw.Semantics.PersonalInfoDeletion in
+/-- 更正请求不自动表示明确拒绝。下列另有拒绝，且同一记录另已满足
+第 47 条第 2 款的条件。留存不授权展示。两点都不等到过错或损害查明。 -/
+theorem separateStop (f : CnLaw.Findings.PublicInformationLiability.Facts)
+    (z : CnLaw.Semantics.PersonalInfoDeletion.Facts) :
+    publicBasis { f with refused := .established } = .negated ∧
+    (mustStop z .other = true ↔ z.grounds ≠ [] ∧ z.deleted = false ∧
+      (0 < z.daysLeft ∨ z.technicallyDifficult = true)) ∧
+    mustStop z .storage = false := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp [publicBasis, FactStatus.and_eq_negated_iff, FactStatus.not_eq_negated_iff]
+  · simp [stop_iff]
+  · simp [mustStop]
+
+open CnLaw.Semantics.OnlineInfringeNoticeLoop in
+/-- 委托方自行生成关联，未另认定有网络用户实施侵权。即使收到了附有
+初步证据和身份信息的通知，也不能据此套用第 1195 条的扩大部分连带责任。 -/
+theorem ownOutput (c : PlatformLiabilityCase) :
+    art1195JointLiabilityOnExpansion
+      { c with userInfringed := false, notice := ⟨true, true⟩, noticeReceived := true } =
+      false ∧
+    (art1195JointLiabilityOnExpansion c = true ↔
+      c.userInfringed = true ∧ c.noticeReceived = true ∧
+      c.notice.hasPreliminaryEvidence = true ∧ c.notice.hasRealIdentity = true ∧
+      c.timelyNecessaryMeasures = false) := by
+  exact ⟨rfl, by rw [art1195_untimely_measures_expansion_joint_iff,
+    art1195_valid_notice_iff, and_assoc]⟩
+
+/-- 原核验日志由受托人保管，恢复请求遭拒后，已查明合同不能履行，亦无
+其他调取途径。不能归为本次无理由拒交。能控制展示与能控制日志分属两问。 -/
+theorem logRefusal (n : NonProduction) (pursued : FactStatus)
+    (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (hc : a.credible = .established) (hr : a.risk = .established)
+    (hp : a.canPause = .established) (ht : a.contained = .negated) :
+    let p := { storedOnly with demand := FactStatus.established }
+    let refused := { n with steps := { n.steps with attempt := .declined pursued } }
+    controlAt .effective (.made none) p = .negated ∧
+    unjustified .effective .includeOmission (.made none) p refused = .negated ∧
+    interimGap .onWarning a = .established ∧
+    (laterPayment .onWarning d a h .established true = .established ↔
+      laterProof d h) := by
+  have gap := (interimBounds a).1.mpr
+    ⟨Or.inr hc, (protectionBounds a).1.mpr ⟨hr, Or.inl hp, ht⟩⟩
+  refine ⟨rfl, rfl, gap, ?_⟩
+  simp [atClose, gap]
+
+/-- 已暂停本次展示，不能仅靠这一步证明已及时核实、纠正。 -/
+theorem pausedStillReview (r : InterimReading) (a : Alert) (q : Quality) (h : Increment)
+    (w : FactStatus) (b : Bool) (bad : defect q = .established) :
+    let d : ReviewPeriod := ⟨.established, .established, .established⟩
+    let missed : Response := ⟨.negated, .negated⟩
+    checkDelay d missed = .established ∧ repairDelay d q missed = .established ∧
+    laterPayment r d a { h with exposed := .negated } w b = .negated := by
+  simp [checkDelay, repairDelay, bad, (laterBounds ..).2, FactStatus.and, FactStatus.not]
+
+/-- 风险和警讯已证，别无相当办法。能否暂停是此时唯一改变的事实。
+暂停能力未明时，另查审结时委托方是否完成反证。 -/
+theorem pausePivot (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (hp : laterProof d h) (hc : a.credible = .established)
+    (hr : a.risk = .established) (ho : a.other = .negated) (ht : a.contained = .negated) :
+    (interimGap .onWarning a = .established ↔ a.canPause = .established) ∧
+    (laterPayment .onWarning d a h .established true = .established ↔
+      a.canPause ≠ .negated) := by
+  simp [atClose, hp, (interimBounds a).1, (interimBounds a).2.1,
+    (protectionBounds a).1, (protectionBounds a).2, hc, hr, ho, ht]
+
+/-- 其他给付事实已证。警讯可信、风险显著且没有替代措施。比较同一记录上
+改用警讯说能否新增触发。两种举证分配对未明事实的要求恰好交错。 -/
+theorem crossedReadings (d : ReviewPeriod) (a : Alert) (h : Increment)
+    (hp : laterProof d h) (hc : a.credible = .established)
+    (hr : a.risk = .established) (ho : a.other = .negated) (ht : a.contained = .negated) :
+    let changes := fun (claim : InterimReading → Alert → FactStatus) =>
+      claim .onWarning a = .established ∧ claim .onConfirmation a ≠ .established
+    (changes (fun r z => laterPayment r d z h .established true) ↔
+      a.confirmed = .negated ∧ a.canPause ≠ .negated) ∧
+    (changes (fun r z => laterSeparate r d z h .established true) ↔
+      a.confirmed ≠ .established ∧ a.canPause = .established) := by
+  simp [laterPivot, separatePivot, hp, hc, (protectionBounds a).1, (protectionBounds a).2,
+    hr, ho, ht]
+
+/-- 原三行仅保留公开来源等坐标。将首次尽责改为已证。其后送达具体请求，
+有可信警讯，现可暂停展示，错误在该时点尚未确认。后次错误、侵害、独立
+新增损害与因果另设已证。核实最终及时完成，也不撤销中间一次错误展示。 -/
+def noticeTest (f : Facts) : Prop :=
+  let c : Checks := ⟨.established,.negated,.negated,.negated,.negated⟩
+  let d : ReviewPeriod := ⟨.established,.established,.established⟩
+  let q : Quality := ⟨.established,.negated,.undetermined,.negated,.negated⟩
+  let a : Alert := ⟨.established,.negated,.established,.established,.negated,.negated⟩
+  let h : Increment := ⟨.established,.established,.established,.established,.established⟩
+  let pay := fun z v => laterPayment .onWarning d z v .established true
+  let response : Response := ⟨.established,.established⟩
+  lackOfFault (careFrom c .established true) = .established ∧
+  proofTrigger .faultOnly f .established (careFrom c .established true) = .undetermined ∧
+  checkDelay d response = .negated ∧ repairDelay d q response = .negated ∧
+  checkDelay d ⟨.negated,.negated⟩ = .established ∧
+  repairDelay d { q with inaccurate := .negated } ⟨.negated,.negated⟩ = .negated ∧
+  pay a h = .established ∧
+  laterSeparate .onWarning d a h .established true = .established ∧
+  laterSeparate .onWarning d { a with canPause := .undetermined } h .established true =
+    .negated ∧
+  pay { a with canPause := .undetermined } h = .established ∧
+  laterPayment .onConfirmation d a h .established true = .undetermined ∧
+  pay { a with canPause := .negated } h = .undetermined ∧
+  pay { a with other := .established, contained := .established } h = .undetermined ∧
+  pay a { h with exposed := .negated } = .negated ∧
+  pay a { h with additional := .negated } = .negated ∧
+  pay a { h with link := .undetermined } = .undetermined ∧
+  laterPayment .onWarning d a h .negated false = .undetermined ∧
+  laterPayment .onWarning d a h .negated true = .established
+
+theorem threeNoticeTests :
+    noticeTest (row true false false) ∧ noticeTest (row true false true) ∧
+    noticeTest (row true true true) := by
+  constructor
+  · unfold noticeTest
+    decide
+  constructor <;> unfold noticeTest <;> decide
 
 end CnLaw.Findings.PublicInformationLiability
