@@ -232,6 +232,46 @@ In row two, under the warning reading the processor cannot rule out a feasible p
 - [Articles 4 and 9 of the judicial interpretation on online infringements of personal rights](https://jst.jl.gov.cn/xwdt/ztzl/wafsswnl/202206/t20220601_1517502.html) address timeliness under Article 1195 and certain official sources respectively. An individual complaint alone cannot establish a public correction by the source. We assume no other network user committed an infringement. Notice alone cannot ground Article 1195 joint liability for expanded harm ([notice model](../../../../CnLaw/Semantics/CivilCommercial/Tort/OnlineInfringeNoticeLoop.lean), `ownOutput`). [Point 7 of the SPC opinion on AI](https://www.court.gov.cn/zixun/xiangqing/511101.html) distinguishes automatic generation from malicious prompting in its own setting.
 - The [Beijing Internet Court namesake case](https://www.thepaper.cn/newsDetail_forward_25626308) separates genuine positions from mistaken links without isolating later harm. In [Liang](https://www.thepaper.cn/newsDetail_forward_27655040) correction the day after receipt did not defeat damages. [Deng](https://www.gdcourts.gov.cn/gsxx/quanweifabu/anlihuicui/content/post_1047303.html) concerned action and feedback after verification in credit reporting. Both Liang and Deng concern conduct before the PIPL. The [Jiangyin shipping company case](https://www.court.gov.cn/zixun/xiangqing/482291.html) involved recurrence after removal and concerns corporate reputation only. We have not verified a decision resolving first-stage diligence, refusal to restore records, temporary safeguards and incremental loss together.
 
+## The page is fixed. Who answers for a stale response, cache hit or score?
+
+**Trace each additional loss to a particular act of processing.** A platform may discover a risk when it corrects its own data. We do not assume a fresh request at each stage. [PIPL arts 4, 8, 9, 21, 46, 51, 59, 69 and 73](https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm) cover processing, quality, supervision, assistance, rectification and liability (`relayPaths`). Article 46(2) requires verification and timely correction or supplementation upon request. We test interpretations of how far the quality and supervision duties call for proactive follow-up.
+
+Check the defendant’s status as a personal information processor for this activity. For an entrusted task, establish the actual mandate and its scope. For joint processing, look for joint determination of purposes and means. Joint and several liability under art 20 requires separate analysis. For an independent recipient’s decision, establish the upstream actor’s own involvement through provision or supervision and a causal link to the extra loss. Since 1 January 2025, check [Network Data Security Management Regulations arts 12 and 23](https://www.mee.gov.cn/zcwj/gwywj/202410/t20241003_1087417.shtml) for network data processing. Agreements and supervision also matter when providing data to other processors (`participationBounds`, `noCarryOver`).
+
+| Stage | Evidence to obtain | Boundary |
+| --- | --- | --- |
+| API | Which response delivered which version after the page correction took effect? | Access alone, or a true and correctly dated historical value |
+| Cache | Identify the copy, the hit and the response | Stored only, or invalidated and never served. Consider retention separately |
+| Automated decision | Actual reliance on an old field or a score derived from it, and the consequences | A feature was merely stored, or an independent sufficient cause is established and the error is shown not to have caused the claimed loss |
+
+When another cause exists, still ask whether the stale value also caused the same loss. For separate torts by multiple actors, consider [Civil Code arts 1171 and 1172](https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html). A field can be current while its score is stale. Article 24(1) separately addresses transparency, fairness and related requirements. A significant automated decision raises the right to an explanation. Whether refusal covers this decision also depends on exclusive automation. Processing with human involvement can still fall under art 69 (`useBounds`, `oldScorePivot`, `decisionRights`).
+
+### What remains after an instruction?
+
+- **Targeted notice.** Both readings preserve a specific notice requirement established on independent grounds. The risk reading adds a question. If continuing use poses foreseeable material risk, the recipient is identifiable and a timely, lawful and proportionate minimal signal is possible, must the processor send it unless an equally reliable mechanism is operating? Article 23 deals with informing the individual about the recipient. Article 57 has distinct incident duties and addressees (`differentRecipients`). No blanket rule reaches all past recipients in this model.
+- **Propagation.** Check replacement, invalidation, recomputation and follow-up within the actor’s remit and capacity. Once proper instructions have reached the target, reliable confirmation of the update, absence of further necessary and proportionate options, or reasonable pursuit of those options can show diligence. A missing receipt leaves the latter two questions open (`instructionBounds`).
+- **Preventing further harm.** Where the risk is material and proportionate safeguards are available, notice can leave a separate gap in blocking output, suspending the score or taking equivalent action. A temporary block can also leave a feasible correction outstanding. Assess the measures in their circumstances at the time (`distinctMeasures`, `followUpBounds`).
+
+### When does the reading of notice affect art 69?
+
+For R903, R967 and R983 keep the original scope, significant impact and consent settings and assume proved initial diligence. Establish anew the sequence, stale use, inaccuracy or incompleteness, processor status, participation, infringement, additional loss and causation. Count the same loss once. Silence in a report leaves the evidentiary outcome open. If diligence remains unclear at the close, compare presuming fault alone with requiring the individual also to prove the same omission. Under the one-way art 69 rule, proved diligence leaves the first reading open, with no payment triggered on that ground (`relayBounds`, `relayAllocation`, `relayAtClose`).
+
+Assume those eight facts are established. Each cell gives specific notice only, then the added risk standard, at the close. There is risk, no specific requirement, no notice and no equivalent. Notice is feasible and follow-up and protection are adequate except as indicated.
+
+| Only unresolved issue | Fault alone | Separate proof of omission |
+| --- | --- | --- |
+| None | Open / Yes | No / Yes |
+| Timely notice feasible | Open / Yes | No / No |
+| Correction pursued | Yes / Yes | No / Yes |
+
+In row two the processor has failed to rule out a missed notice and the individual has failed to prove it. In row three the uncertainty about follow-up already defeats proof of no fault. With separate proof required, only the established failure to notify changes the outcome (`relayPivot`, `threeReplayTests`).
+
+### What do the sources support?
+
+[Online personality rights interpretation art 9(3)–(4)](https://jst.jl.gov.cn/xwdt/ztzl/wafsswnl/202206/t20220601_1517502.html) concerns publicly corrected state sources of the specified kind. Editing a private page alone falls outside that premise. [Zhou v a bank in Shanglin](https://www.court.gov.cn/zixun/xiangqing/368451.html) illustrates restrictions on credit cards and borrowing after a bank failed to report a correction. The court applied credit evaluation and reputation rules. [Credit Reporting Business Measures art 18](https://jrj.sh.gov.cn/YWTBZCCX166/20211008/6f73be5ab2fd44f7a904b125417a45a5.html) distinguishes notifying the information provider from correcting internal errors. Since 1 April 2026, [Credit Repair Measures arts 23 and 24](https://zfxxgk.ndrc.gov.cn/web/iteminfo.jsp?id=20566) address synchronisation and updates by third-party credit services sourcing default information from Credit China. Credit repair and correction of an original error are distinct.
+
+[Li](https://m.thepaper.cn/newsDetail_forward_24315887) involved API supply, independent downstream use and a stale affiliation upstream. In the [Jiangyin shipping company case](https://www.court.gov.cn/zixun/xiangqing/482291.html), a deleted association resurfaced. This corporate reputation case leaves the cache mechanism unproved. [Guiding Case 265](https://www.court.gov.cn/shenpan/xiangqing/474481.html) concerned necessity and voluntary consent in collecting profile data. These materials leave the full art 69 question after a page correction open.
+
 ## Case calibration
 
 - Guangzhou Internet Court, [Li v D](https://m.thepaper.cn/newsDetail_forward_24315887), affirmed on appeal, RMB 800. Only R915 matches public professional details, excess scope, significant impact and no consent (`liProjection`). Provision to another handler also raises Article 23.

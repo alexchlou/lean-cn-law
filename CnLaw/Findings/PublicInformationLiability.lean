@@ -1,3 +1,5 @@
+import CnLaw.Semantics.Economic.PersonalInformation.AutomatedDecision
+import CnLaw.Semantics.Economic.PersonalInformation.PiplIncident
 import CnLaw.Semantics.Economic.PersonalInformation.Deletion
 import CnLaw.Semantics.CivilCommercial.Tort.OnlineInfringeNoticeLoop
 import CnLaw.Generated.CivilCommercial.CivilCodeTort
@@ -2251,5 +2253,334 @@ theorem laterOutcomes (r : InterimReading) (d : ReviewPeriod) (a : Alert)
   obtain ⟨recvd, shown, wrong, invaded, loss, linked⟩ := hp
   simp only [laterSeparate, laterPayment, recvd, shown, wrong, invaded, loss, linked]
   cases careFinding (interimGap r a).not w b <;> rfl
+
+/-! ### 前台改正后，旧值仍在流转
+
+每次固定一名被告、一个环节、一次旧值使用和一份未重复计算的新增损害。
+只审后续处置。更正可由平台自行启动，不预设本人再次请求。 -/
+
+open CnLawNational.S.Economic.S064 in
+theorem relayPaths :
+    s_4.live "2" ∧ s_8.live "1" ∧ s_9.live "1" ∧ s_20.live "2" ∧
+    s_21.live "1" ∧ s_23.live "1" ∧ s_24.live "1" ∧ s_24.live "3" ∧
+    s_46.live "2" ∧ s_51.live "1" ∧ s_57.live "1" ∧ s_59.live "1" ∧
+    s_69.live "1" ∧ s_73.hasPath [1, 1] = true ∧ s_73.hasPath [1, 2] = true := by
+  decide
+
+/-- 接口已交付旧值，缓存旧副本实际命中并返回，或旧字段、由其派生的
+旧分数至少一项进入决定且实际被采用。存储本身的合规性另审。 -/
+inductive OldUse where
+  | api (delivered : FactStatus)
+  | cache (retained served : FactStatus)
+  | decision (field score relied : FactStatus)
+  deriving Repr
+
+def usedOld : OldUse → FactStatus
+  | .api delivered => delivered
+  | .cache retained served => retained.and served
+  | .decision field score relied => (field.or score).and relied
+
+theorem useBounds (x y z : FactStatus) :
+    usedOld (.api x) = x ∧
+    (usedOld (.cache x y) = .established ↔ x = .established ∧ y = .established) ∧
+    (usedOld (.cache x y) = .negated ↔ x = .negated ∨ y = .negated) ∧
+    (usedOld (.decision x y z) = .established ↔
+      (x = .established ∨ y = .established) ∧ z = .established) ∧
+    (usedOld (.decision x y z) = .negated ↔
+      (x = .negated ∧ y = .negated) ∨ z = .negated) := by
+  simp [usedOld, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    FactStatus.or_eq_established_iff, FactStatus.or_eq_negated_iff]
+
+/-- 关系限本次活动。委托须查实质授权与范围，共同处理须共同决定目的和方式。
+对独立接收方的决定，另查上游自己的提供、指示或监督等行为与该环节的联系。 -/
+inductive Relation where
+  | entrusted (mandated inScope : FactStatus)
+  | joint (purposes means : FactStatus)
+  | independent
+  deriving Repr
+
+def participation (own : FactStatus) : Relation → FactStatus
+  | .entrusted m s => own.or (m.and s)
+  | .joint p w => own.or (p.and w)
+  | .independent => own
+
+theorem participationBounds (o x y : FactStatus) :
+    (participation o (.entrusted x y) = .established ↔
+      o = .established ∨ x = .established ∧ y = .established) ∧
+    (participation o (.joint x y) = .established ↔
+      o = .established ∨ x = .established ∧ y = .established) ∧
+    participation o .independent = o := by
+  simp [participation, FactStatus.or_eq_established_iff, FactStatus.and_eq_established_iff]
+
+/-- 只比较两种注意标准。两说均保留个案中另有依据的定向通知要求，
+并另审更正跟进、避免扩大。风险说增加一条可以用等效措施满足的通知路径。 -/
+inductive RelayReading where
+  | specificOnly | riskBased
+  deriving DecidableEq, Repr
+
+structure FollowUp where
+  specific : FactStatus    -- 对该接收者的特别通知要求已适用
+  risk : FactStatus        -- 可预见继续使用会造成实质不利影响
+  reachable : FactStatus   -- 可识别对象，可及时、合法、相称地发出最小必要信号
+  equivalent : FactStatus  -- 已有同等可靠的纠错传递办法实际运作
+  notified : FactStatus    -- 已及时向该对象履行相应通知
+  canCorrect : FactStatus  -- 责任范围内有及时、合法、相称且可行的纠正或督促核验办法
+  pursued : FactStatus     -- 已尽相应合理努力，区别于保证对方一定改好
+  canLimit : FactStatus    -- 可及时、合法、相称地阻断扩大或采取同效措施
+  contained : FactStatus   -- 已充分采取相应防护
+  deriving Repr
+
+def extraWarning (m : FollowUp) :=
+  ((m.risk.and m.reachable).and m.equivalent.not).and m.notified.not
+
+def correctionGap (m : FollowUp) := m.canCorrect.and m.pursued.not
+
+def containmentGap (m : FollowUp) := (m.risk.and m.canLimit).and m.contained.not
+
+def relayGap (r : RelayReading) (m : FollowUp) :=
+  let common := (m.specific.and m.notified.not).or ((correctionGap m).or (containmentGap m))
+  match r with
+  | .specificOnly => common
+  | .riskBased => common.or (extraWarning m)
+
+theorem followUpBounds (m : FollowUp) :
+    (relayGap .specificOnly m = .established ↔
+      (m.specific = .established ∧ m.notified = .negated) ∨
+      (m.canCorrect = .established ∧ m.pursued = .negated) ∨
+      (m.risk = .established ∧ m.canLimit = .established ∧ m.contained = .negated)) ∧
+    (relayGap .specificOnly m = .negated ↔
+      (m.specific = .negated ∨ m.notified = .established) ∧
+      (m.canCorrect = .negated ∨ m.pursued = .established) ∧
+      (m.risk = .negated ∨ m.canLimit = .negated ∨ m.contained = .established)) ∧
+    (relayGap .riskBased m = .established ↔ relayGap .specificOnly m = .established ∨
+      m.risk = .established ∧ m.reachable = .established ∧ m.equivalent = .negated ∧
+      m.notified = .negated) ∧
+    (relayGap .riskBased m = .negated ↔ relayGap .specificOnly m = .negated ∧
+      (m.risk = .negated ∨ m.reachable = .negated ∨ m.equivalent = .established ∨
+       m.notified = .established)) := by
+  simp [relayGap, extraWarning, correctionGap, containmentGap, FactStatus.and_eq_established_iff,
+    FactStatus.or_eq_established_iff, FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.not_eq_negated_iff, FactStatus.not_eq_established_iff, and_assoc, or_assoc]
+
+/-- 已通知也可能遗漏另两项。仅有等效渠道不能免除已适用的特别通知。 -/
+theorem distinctMeasures (r : RelayReading) (m : FollowUp) :
+    relayGap r { m with notified := .established } =
+      (correctionGap m).or (containmentGap m) ∧
+    relayGap r { m with
+      specific := .established, notified := .negated, equivalent := .established } = .established := by
+  cases r <;> simp [relayGap, correctionGap, containmentGap, extraWarning, FactStatus.not,
+    FactStatus.and_negated, FactStatus.negated_or, FactStatus.or_negated,
+    FactStatus.and_established, FactStatus.established_or]
+
+/-- 已向该对象及时送达合格更正指令。已可靠核实目标更新，或已无
+必要且可行相称的后续步骤，或已尽此类努力，均可满足这一路径。未获回执
+既不证明目标已更新，也不当然证明还可追查。 -/
+def afterInstruction (m : FollowUp) (verified further tried : FactStatus) : FollowUp :=
+  { m with notified := .established, pursued := verified.or (further.not.or tried) }
+
+theorem instructionBounds (r : RelayReading) (m : FollowUp) (v f t : FactStatus) :
+    (relayGap r (afterInstruction m v f t) = .established ↔
+      (m.canCorrect = .established ∧ v = .negated ∧ f = .established ∧ t = .negated) ∨
+      containmentGap m = .established) ∧
+    (relayGap r (afterInstruction m v f t) = .negated ↔
+      (m.canCorrect = .negated ∨ v = .established ∨ f = .negated ∨ t = .established) ∧
+      containmentGap m = .negated) := by
+  have h := (distinctMeasures r { m with pursued := v.or (f.not.or t) }).1
+  unfold afterInstruction
+  rw [h]
+  simp [correctionGap, containmentGap, FactStatus.and_eq_established_iff,
+    FactStatus.or_eq_established_iff, FactStatus.and_eq_negated_iff, FactStatus.or_eq_negated_iff,
+    FactStatus.not_eq_negated_iff, FactStatus.not_eq_established_iff, and_assoc, or_assoc]
+
+/-- 评价对象是这一名被告。own 只表示本人的处理活动与该环节有联系，
+不预断其是否尽责。link 单独评价其处理与增量损害的因果关系。 -/
+structure Participant where
+  processor : FactStatus
+  own : FactStatus
+  relation : Relation
+  infringed : FactStatus
+  link : FactStatus
+  deriving Repr
+
+structure Replay where
+  afterFront : FactStatus  -- 前台更正已生效，此后发生所查事件
+  trace : OldUse
+  wrong : FactStatus       -- 在后续处理目的和时点下仍属错漏，历史值可为真
+  additional : FactStatus  -- 区别于风险和已经计入的损害
+  deriving Repr
+
+def relayProof (p : Participant) (e : Replay) : Prop :=
+  e.afterFront = .established ∧ usedOld e.trace = .established ∧
+  e.wrong = .established ∧ p.processor = .established ∧
+  participation p.own p.relation = .established ∧ p.infringed = .established ∧
+  e.additional = .established ∧ p.link = .established
+
+/-- 新审一次后续处置，证明力针对本次指摘的全部相关措施。
+不把首次处理的过错、因果或先前的无过错证明带入。 -/
+def relayPayment (a : Allocation) (r : RelayReading) (p : Participant) (e : Replay)
+    (m : FollowUp) (w : FactStatus) (closed : Bool) :=
+  let d := careFinding (relayGap r m).not w closed
+  let event := (e.afterFront.and (usedOld e.trace)).and e.wrong
+  let actor := p.processor.and (participation p.own p.relation)
+  let base := (event.and actor).and (article69Paragraph1.expected p.infringed
+    (e.additional.and p.link) (lackOfFault d).not)
+  match a with
+  | .faultOnly => base
+  | .separate => base.and (provenOmission d)
+
+theorem relayBounds (r : RelayReading) (p : Participant) (e : Replay) (m : FollowUp)
+    (w : FactStatus) (b : Bool) :
+    (relayPayment .faultOnly r p e m w b = .established ↔
+      relayProof p e ∧ ((relayGap r m = .established ∧ w = .established) ∨
+        ((relayGap r m = .undetermined ∨ w ≠ .established) ∧ b = true))) ∧
+    (relayPayment .faultOnly r p e m w b = .negated ↔
+      e.afterFront = .negated ∨ usedOld e.trace = .negated ∨ e.wrong = .negated ∨
+      p.processor = .negated ∨ participation p.own p.relation = .negated ∨
+      p.infringed = .negated ∨ e.additional = .negated ∨ p.link = .negated) := by
+  simp [relayPayment, relayProof, article69Paragraph1_established_iff,
+    article69Paragraph1_negated_iff, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.not_eq_established_iff,
+    FactStatus.not_eq_negated_iff, FactStatus.not_eq_undetermined_iff,
+    (orgEvidence ..).2.2, and_assoc, or_assoc]
+
+theorem relayAllocation (r : RelayReading) (p : Participant) (e : Replay) (m : FollowUp)
+    (w : FactStatus) (b : Bool) :
+    (relayPayment .separate r p e m w b = .established ↔
+      relayProof p e ∧ relayGap r m = .established ∧ w = .established) ∧
+    (relayPayment .faultOnly r p e m w b = .established ∧
+      relayPayment .separate r p e m w b ≠ .established ↔
+      relayProof p e ∧ (relayGap r m = .undetermined ∨ w ≠ .established) ∧ b = true) := by
+  have separate : relayPayment .separate r p e m w b =
+      (relayPayment .faultOnly r p e m w b).and
+        (provenOmission (careFinding (relayGap r m).not w b)) := rfl
+  simp only [separate, FactStatus.and_eq_established_iff, (relayBounds ..).1,
+    (orgEvidence ..).2.1, FactStatus.not_eq_negated_iff, ne_eq]
+  grind
+
+theorem relayAtClose (r : RelayReading) (p : Participant) (e : Replay) (m : FollowUp)
+    (w : FactStatus) :
+    relayPayment .faultOnly r p e m w true = .established ↔
+      relayProof p e ∧ ¬ (relayGap r m = .negated ∧ w = .established) := by
+  rw [(relayBounds ..).1]
+  cases relayGap r m <;> cases w <;> simp
+
+/-- 审结时，风险说究竟在哪些案件新增触发？前一分配只须未能排除
+额外遗漏，后一分配要求该遗漏已证。两者对共同事项的证明要求也不同。 -/
+theorem relayPivot (p : Participant) (e : Replay) (m : FollowUp) (w : FactStatus) :
+    (relayPayment .faultOnly .riskBased p e m w true = .established ∧
+      relayPayment .faultOnly .specificOnly p e m w true ≠ .established ↔
+      relayProof p e ∧ w = .established ∧ relayGap .specificOnly m = .negated ∧
+      m.risk ≠ .negated ∧ m.reachable ≠ .negated ∧ m.equivalent ≠ .established ∧
+      m.notified ≠ .established) ∧
+    (relayPayment .separate .riskBased p e m w true = .established ∧
+      relayPayment .separate .specificOnly p e m w true ≠ .established ↔
+      relayProof p e ∧ w = .established ∧ relayGap .specificOnly m ≠ .established ∧
+      m.risk = .established ∧ m.reachable = .established ∧ m.equivalent = .negated ∧
+      m.notified = .negated) := by
+  constructor
+  · rw [relayAtClose, ne_eq, relayAtClose, (followUpBounds m).2.2.2]
+    grind
+  · rw [(relayAllocation ..).1, ne_eq, (relayAllocation ..).1, (followUpBounds m).2.2.1]
+    grind
+
+/-- 接收方即便已触发，也不能补足独立上游自身的参与或因果。
+对存留但未返回的缓存、未采用的旧输入同样不作推定。 -/
+theorem noCarryOver (r : RelayReading) (p : Participant) (e : Replay)
+    (m : FollowUp) (w x y : FactStatus) (b : Bool) :
+    relayPayment .faultOnly r { p with relation := .independent, own := .negated }
+      e m w b = .negated ∧
+    relayPayment .faultOnly r { p with link := .negated } e m w b = .negated ∧
+    relayPayment .faultOnly r p { e with trace := .cache x .negated } m w b = .negated ∧
+    relayPayment .faultOnly r p { e with trace := .decision x y .negated } m w b =
+      .negated := by
+  simp [(relayBounds ..).2, participation, usedOld, FactStatus.and_negated]
+
+/-- 对同一次决定，原字段已经更新，旧分数仍可能保留在特征表中。
+此时采用与未用旧分数的差别，恰由其他要件和举证状态限定。 -/
+theorem oldScorePivot (r : RelayReading) (p : Participant) (x t loss w : FactStatus)
+    (m : FollowUp) :
+    let e := fun score => Replay.mk t (.decision .negated score x) .established loss
+    (relayPayment .faultOnly r p (e .established) m w true = .established ∧
+      relayPayment .faultOnly r p (e .negated) m w true = .negated) ↔
+      t = .established ∧ x = .established ∧ p.processor = .established ∧
+      participation p.own p.relation = .established ∧ p.infringed = .established ∧
+      loss = .established ∧ p.link = .established ∧
+      ¬ (relayGap r m = .negated ∧ w = .established) := by
+  simp [relayAtClose, (relayBounds ..).2, relayProof, usedOld, FactStatus.negated_or,
+    FactStatus.established_and, FactStatus.negated_and, and_assoc]
+
+open CnLaw.Semantics.AutomatedDecision in
+/-- 固定使用旧分数且证明了其余事实的场合。第 24 条第 3 款的两个问题
+随决定方式和重大性变化，第 69 条无需再加一个“仅自动化”门槛。 -/
+theorem decisionRights (d : Decision) (p : Participant) (m : FollowUp)
+    (hp : relayProof p ⟨.established, .decision .negated .established .established,
+      .established, .established⟩)
+    (hm : relayGap .riskBased m = .established) :
+    ((rights d).requestExplanation = true ↔
+      d.majorImpact = true ∧ d.mode ≠ .nonAutomated) ∧
+    ((rights d).currentDecisionCoveredByRefusal = true ↔
+      d.majorImpact = true ∧ d.mode = .solelyAutomated) ∧
+    relayPayment .faultOnly .riskBased p
+      ⟨.established, .decision .negated .established .established, .established, .established⟩
+      m .established true = .established := by
+  exact ⟨(rights_iff d).1, (rights_iff d).2.2, (relayBounds ..).1.mpr ⟨hp, .inl ⟨hm, rfl⟩⟩⟩
+
+open CnLaw.Semantics.PiplIncident in
+/-- 一次对外提供已通过既有核验，且未发生也无可能发生第 57 条所列事件。
+两项均不回答此后是否应向接收方传递纠错信号。 -/
+theorem differentRecipients (a : Assessment) (ha : assessed a = true)
+    (d : Department) (effective : Bool) (m : FollowUp) :
+    let v : Provision := ⟨⟨true, true⟩, true, true, true, true, .consent, true, .unchanged⟩
+    let i : CnLaw.Semantics.PiplIncident.Facts := ⟨⟨.absent, .absent, .absent⟩, effective, d⟩
+    examine (.provide v) a = .met ∧ required i .notifyDepartment = false ∧
+    required i .notifyIndividual = false ∧
+    (extraWarning m = .established ↔ m.risk = .established ∧ m.reachable = .established ∧
+      m.equivalent = .negated ∧ m.notified = .negated) := by
+  dsimp only
+  refine ⟨(provision_iff ..).2 ?_, rfl, rfl, ?_⟩
+  · exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ha⟩
+  · simp [extraWarning, FactStatus.and_eq_established_iff, FactStatus.not_eq_established_iff,
+      and_assoc]
+
+/-- 三行先前的合理范围、重大影响和同意保持不变。两种举证分配各有一例
+只有它因通知解释而改变。另比收悉指令却未核验、只存未用与漏掉旧评分。 -/
+def replayTest (f : Facts) : Prop :=
+  let principal : Participant := ⟨.established, .negated, .entrusted .established .established,
+    .established, .established⟩
+  let recipient : Participant := { principal with own := .established, relation := .independent }
+  let upstream : Participant := { principal with relation := .independent }
+  let m : FollowUp := ⟨.negated, .established, .established, .negated, .negated,
+    .established, .established, .established, .established⟩
+  let api : Replay := ⟨.established, .api .established, .established, .established⟩
+  let cache := { api with trace := .cache .established .established }
+  let score := { api with trace := .decision .negated .established .established }
+  let pay := fun p e z => relayPayment .faultOnly .riskBased p e z .established true
+  let compare := fun a z =>
+    (relayPayment a .specificOnly principal api z .established true,
+     relayPayment a .riskBased principal api z .established true)
+  candidate .aligned f = .established ∧
+  damages { f with noFaultShown := .established } = .undetermined ∧
+  pay principal api (afterInstruction m .negated .established .negated) = .established ∧
+  pay principal api (afterInstruction m .negated .established .established) = .undetermined ∧
+  pay principal api (afterInstruction m .negated .negated .negated) = .undetermined ∧
+  pay principal cache { m with notified := .established, contained := .negated } = .established ∧
+  pay principal { cache with trace := .cache .established .negated } m = .negated ∧
+  pay recipient score m = .established ∧ pay upstream score m = .negated ∧
+  pay { upstream with own := .established } score m = .established ∧
+  pay { principal with link := .undetermined } score m = .undetermined ∧
+  pay principal { score with additional := .negated } m = .negated ∧
+  pay principal api { m with equivalent := .established } = .undetermined ∧
+  compare .faultOnly { m with reachable := .undetermined } = (.undetermined, .established) ∧
+  compare .separate { m with reachable := .undetermined } = (.negated, .negated) ∧
+  compare .faultOnly { m with pursued := .undetermined } = (.established, .established) ∧
+  compare .separate { m with pursued := .undetermined } = (.negated, .established)
+
+theorem threeReplayTests :
+    replayTest (row true false false) ∧ replayTest (row true false true) ∧
+    replayTest (row true true true) := by
+  constructor
+  · unfold replayTest
+    decide
+  constructor <;> unfold replayTest <;> decide
 
 end CnLaw.Findings.PublicInformationLiability

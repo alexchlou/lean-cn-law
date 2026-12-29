@@ -10,7 +10,7 @@
       "topic_class": "obligation_or_ambiguity_gap",
       "priority": "standard",
       "title_zh": "已公开个人信息再利用时，合理处理免责与侵害致损的赔偿责任如何衔接？",
-      "summary_zh": "合法再利用不当然免除错联责任。分别查委托前防护、实际监督、日志控制和收到纠错请求后的展示。即使首次尽责、事后无法调取日志，委托方能否及时限制错联、继续展示是否另致损害，仍需独立判断。",
+      "summary_zh": "合法再利用不当然免除错联责任。应分别审查委托监督、日志控制、收到异议后的展示，以及前台更正后旧值是否仍经接口、缓存或自动化决策使用。第69条就各被告和新增损害分别检验，定向通知的范围待复核。",
       "counterexample_zh": "假设合理使用合法公开信息，无同意、明确拒绝、重大影响或重大利益侵害。平台新增错误关联，个人已证明错联、侵害、损害和因果。平台独占匹配和核验记录，审结仍不能查明是否尽责。不再要求个人证明同一过错时触发赔偿，另要个人证明遗漏时不触发。直接沿用来源免责又会出现相反指令。未核实有裁判同时确认全部条件。",
       "quote": "处理个人信息侵害个人信息权益造成损害，个人信息处理者不能证明自己没有过错的，应当承担损害赔偿等侵权责任。",
       "lean_file": "CnLaw/Findings/PublicInformationLiability.lean",
@@ -131,11 +131,26 @@
         "CnLaw.Findings.PublicInformationLiability.pausePivot",
         "CnLaw.Findings.PublicInformationLiability.crossedReadings",
         "CnLaw.Findings.PublicInformationLiability.threeNoticeTests",
-        "CnLaw.Findings.PublicInformationLiability.laterOutcomes"
+        "CnLaw.Findings.PublicInformationLiability.laterOutcomes",
+        "CnLaw.Findings.PublicInformationLiability.relayPaths",
+        "CnLaw.Findings.PublicInformationLiability.useBounds",
+        "CnLaw.Findings.PublicInformationLiability.participationBounds",
+        "CnLaw.Findings.PublicInformationLiability.followUpBounds",
+        "CnLaw.Findings.PublicInformationLiability.distinctMeasures",
+        "CnLaw.Findings.PublicInformationLiability.instructionBounds",
+        "CnLaw.Findings.PublicInformationLiability.relayBounds",
+        "CnLaw.Findings.PublicInformationLiability.relayAllocation",
+        "CnLaw.Findings.PublicInformationLiability.relayAtClose",
+        "CnLaw.Findings.PublicInformationLiability.relayPivot",
+        "CnLaw.Findings.PublicInformationLiability.noCarryOver",
+        "CnLaw.Findings.PublicInformationLiability.oldScorePivot",
+        "CnLaw.Findings.PublicInformationLiability.decisionRights",
+        "CnLaw.Findings.PublicInformationLiability.differentRecipients",
+        "CnLaw.Findings.PublicInformationLiability.threeReplayTests"
       ],
       "target_citation": "《中华人民共和国民法典》第1036条第2项",
       "official_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html",
-      "summary_en": "Lawful reuse alone cannot excuse misattribution. Assess safeguards, supervision, log control and display after a correction request separately. Even if the principal proved initial diligence and cannot retrieve logs, could it have limited the match in time, and did continued display cause additional harm?"
+      "summary_en": "Lawful reuse alone cannot excuse misattribution. Examine supervision, log control, display after objection and stale use by an API, cache or automated decision after a page correction. Test art 69 separately for each actor and additional loss. The scope of targeted notice remains open."
     }
   ],
   "proof_links": []
