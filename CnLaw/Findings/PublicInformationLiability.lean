@@ -1579,13 +1579,17 @@ theorem effortInference (c : ControlReading) (r : RefusalReading) (l : LogLife)
     simp [effortResponse, unjustified, fromRecord, mayInfer, asEvidence, individualBears,
       GeneralEvidenceRefusal.generalInference, FactStatus.and_eq_established_iff, and_assoc]
 
-/-- 只争首次核验。材料可以来自其他证据或恢复的内容。weight 说明材料是否
-足以查明该项核验，closedUnknown 仅在已知审结仍不能查清时取真。 -/
-def careFrom (checks : Checks) (weight : FactStatus) (closedUnknown : Bool) :=
-  match initialCare checks, weight with
+/-- 每次只审一项指摘。weight 指全部证据足以查明该项，closedUnknown 仅在
+已知审结仍不能查清时取真。即使措施确曾落实，也要另问能否证明。 -/
+def careFinding (care weight : FactStatus) (closedUnknown : Bool) :=
+  match care, weight with
   | .established, .established => CareFinding.diligent
   | .negated, .established => .omitted
   | _, _ => if closedUnknown then .unresolved else .unreported
+
+/-- 只争首次核验。材料可以来自其他证据或恢复的内容。 -/
+def careFrom (checks : Checks) (weight : FactStatus) (closedUnknown : Bool) :=
+  careFinding (initialCare checks) weight closedUnknown
 
 theorem rebuttalByChecks (a : Checks) (w : FactStatus) (closed : Bool) :
     (lackOfFault (careFrom a w closed) = .established ↔
@@ -1594,7 +1598,7 @@ theorem rebuttalByChecks (a : Checks) (w : FactStatus) (closed : Bool) :
       (initialCare a = .negated ∧ w = .established) ∨
       ((initialCare a = .undetermined ∨ w ≠ .established) ∧ closed = true)) := by
   cases h : initialCare a <;> cases w <;> cases closed <;>
-    simp [careFrom, h, lackOfFault]
+    simp [careFrom, careFinding, h, lackOfFault]
 
 /-- 比较同一次未提交的两种评价。先前尽责已证时，即使诉讼中另有拒交，
 也不以这一点触发仅就首次核验主张的给付。 -/
@@ -1679,5 +1683,196 @@ theorem threeEffortTests :
   · unfold effortTest
     decide
   constructor <;> unfold effortTest <;> decide
+
+/-! ## 事后取不到日志，能否反推处理时已有组织过错？
+
+限委托方自主决定本次处理，仅争与原错联风险有关的安排。
+法定必备事项、行业特别义务均须另核。两种读法只比较在此之外
+是否还须专门约定调取权。不能把诉讼时的控制直接填入事前措施。 -/
+
+open CnLawNational.S.Economic.S064 in
+theorem oversightPaths :
+    s_9.live "1" ∧ s_21.live "1" ∧ s_51.hasPath [1, 1] = true ∧
+    s_51.hasPath [1, 3] = true ∧ s_51.hasPath [1, 4] = true ∧
+    s_55.hasPath [1, 3] = true ∧ s_56.live "2" ∧ s_59.live "1" ∧ s_69.live "1" := by
+  decide
+
+inductive PlanReading where
+  | functional | specific
+  deriving DecidableEq, Repr
+
+structure LogPlan where
+  needed : FactStatus    -- 依当时风险，保留可复核能力必要且相称
+  clause : FactStatus    -- 约定特定日志调取权
+  keep : FactStatus      -- 有覆盖必要期间的合法保存安排
+  access : FactStatus    -- 能在需要时访问和核验
+  restore : FactStatus   -- 能及时还原并取得可核验的记录
+  substitute : FactStatus -- 其他合法且同等有效的风险防控办法
+  deriving Repr
+
+def dedicated (p : LogPlan) :=
+  p.clause.and (p.keep.and (p.access.or p.restore))
+
+def adequatePlan (r : PlanReading) (p : LogPlan) :=
+  p.needed.not.or (match r with
+    | .functional => (dedicated p).or p.substitute
+    | .specific => dedicated p)
+
+theorem planBounds (p : LogPlan) :
+    (adequatePlan .functional p = .established ↔
+      p.needed = .negated ∨
+      (p.clause = .established ∧ p.keep = .established ∧
+        (p.access = .established ∨ p.restore = .established)) ∨
+      p.substitute = .established) ∧
+    (adequatePlan .functional p = .negated ↔
+      p.needed = .established ∧
+      (p.clause = .negated ∨ p.keep = .negated ∨
+        (p.access = .negated ∧ p.restore = .negated)) ∧
+      p.substitute = .negated) := by
+  simp [adequatePlan, dedicated, FactStatus.or_eq_established_iff,
+    FactStatus.and_eq_established_iff, FactStatus.not_eq_established_iff,
+    FactStatus.or_eq_negated_iff, FactStatus.and_eq_negated_iff, FactStatus.not_eq_negated_iff]
+
+/-- 未确信有办法，不等于查明确无办法。 -/
+theorem planPivot (p : LogPlan) :
+    (adequatePlan .functional p = .established ∧
+      adequatePlan .specific p ≠ .established) ↔
+      p.needed ≠ .negated ∧ dedicated p ≠ .established ∧ p.substitute = .established := by
+  simp only [adequatePlan, ne_eq, FactStatus.or_eq_established_iff,
+    FactStatus.not_eq_established_iff]
+  grind
+
+/-- 仅计在本次损害仍可避免时可识别且须响应的预警。
+其余相关措施包括适当选任、权限管理和适用的强制要求。 -/
+structure Oversight where
+  terms : FactStatus
+  priorReview : FactStatus
+  monitoring : FactStatus
+  otherMeasures : FactStatus
+  warning : FactStatus
+  acted : FactStatus
+  deriving Repr
+
+def safeguards (s : Oversight) :=
+  s.terms.and (s.priorReview.and (s.monitoring.and
+    (s.otherMeasures.and (s.warning.not.or s.acted))))
+
+def orgCare (r : PlanReading) (s : Oversight) (p : LogPlan) :=
+  (safeguards s).and (adequatePlan r p)
+
+theorem safeguardsNeeded (s : Oversight) (p : LogPlan) (r : PlanReading) :
+    orgCare r s p = .established ↔
+      s.terms = .established ∧ s.priorReview = .established ∧
+      s.monitoring = .established ∧ s.otherMeasures = .established ∧
+      (s.warning = .negated ∨ s.acted = .established) ∧
+      adequatePlan r p = .established := by
+  simp only [orgCare, safeguards, FactStatus.and_eq_established_iff,
+    FactStatus.or_eq_established_iff, FactStatus.not_eq_established_iff, and_assoc]
+
+/-- 只对已查清的事实作投影。第 56 条保存年限仍由委托全链条模型另查，
+不以其是否已经届满判断此前是否完成评估。 -/
+def fromMandate (m : Mandate) (a : Assessment) (other warning acted : FactStatus) : Oversight :=
+  let known := fun (b : Bool) => if b then FactStatus.established else .negated
+  ⟨known m.termsComplete, known (a.prior && a.lawfulProperNecessary &&
+    a.impactAndRisk && a.safeguards && a.recorded), known m.supervised, other, warning, acted⟩
+
+theorem mandateProjection (m : Mandate) (a : Assessment) (o w t : FactStatus) :
+    safeguards (fromMandate m a o w t) = .established ↔
+      m.termsComplete = true ∧ m.supervised = true ∧ a.prior = true ∧
+      a.lawfulProperNecessary = true ∧ a.impactAndRisk = true ∧ a.safeguards = true ∧
+      a.recorded = true ∧ o = .established ∧ (w = .negated ∨ t = .established) := by
+  simp [safeguards, fromMandate, FactStatus.and_eq_established_iff,
+    FactStatus.or_eq_established_iff, FactStatus.not_eq_established_iff, and_assoc]
+  grind
+
+theorem orgEvidence (v w : FactStatus) (b : Bool) :
+    (lackOfFault (careFinding v w b) = .established ↔
+      v = .established ∧ w = .established) ∧
+    (provenOmission (careFinding v w b) = .established ↔
+      v = .negated ∧ w = .established) ∧
+    (lackOfFault (careFinding v w b) = .negated ↔
+      (v = .negated ∧ w = .established) ∨
+      ((v = .undetermined ∨ w ≠ .established) ∧ b = true)) := by
+  cases v <;> cases w <;> cases b <;> decide
+
+/-- 因果只指委托方本次处理与原损害的联系。错联可来自其他证据或前节
+采纳的日志内容。只比较这项组织过错，不要求个人再证明同一遗漏。 -/
+def orgClaim (r : PlanReading) (s : Oversight) (p : LogPlan) (f : Facts)
+    (err weight : FactStatus) (closed : Bool) :=
+  proofTrigger .faultOnly f err (careFinding (orgCare r s p) weight closed)
+
+theorem orgPayment (r : PlanReading) (s : Oversight) (p : LogPlan) (f : Facts)
+    (x w : FactStatus) (b : Bool) :
+    orgClaim r s p f x w b = .established ↔
+      personalProof f x ∧
+      ((orgCare r s p = .negated ∧ w = .established) ∨
+        ((orgCare r s p = .undetermined ∨ w ≠ .established) ∧ b = true)) := by
+  rw [orgClaim, (proofTrigger_iff ..).1, ← (orgEvidence ..).2.2]
+  cases careFinding (orgCare r s p) w b <;> simp [lackOfFault]
+
+/-- 只在已知审结的比较中，专项要求何时新增赔偿触发？ -/
+theorem orgPivot (s : Oversight) (p : LogPlan) (f : Facts) (x w : FactStatus) :
+    (orgClaim .specific s p f x w true = .established ∧
+      orgClaim .functional s p f x w true ≠ .established) ↔
+      personalProof f x ∧ w = .established ∧ safeguards s = .established ∧
+      p.needed ≠ .negated ∧ dedicated p ≠ .established ∧ p.substitute = .established := by
+  have aux (r : PlanReading) :
+      orgClaim r s p f x w true = .established ↔
+        personalProof f x ∧ ¬ (orgCare r s p = .established ∧ w = .established) := by
+    rw [orgPayment]
+    cases orgCare r s p <;> cases w <;> simp
+  rw [aux, ne_eq, aux, ← planPivot]
+  simp only [orgCare, FactStatus.and_eq_established_iff]
+  grind
+
+/-- 已查明拒交时委托方无控制。即便曾经约定调取，也不能通过这次拒交
+推断错联。另有证据时仍可核定其组织责任。灭失前的妨碍举证另查。 -/
+theorem noControlAtTrial (l : LogLife) (a : Access) (n : NonProduction)
+    (k : LinkClaim) (f : Facts) (s : Oversight) (p : LogPlan) (w : FactStatus)
+    (b : Bool) (h : controlAt .effective l a = .negated) :
+    let d := careFinding (orgCare .functional s p) w b
+    unjustified .effective .includeOmission l a n = .negated ∧
+    (∀ x, effortClaim .effective .includeOmission l a n k f x d =
+      orgClaim .functional s p f x w b) := by
+  intro d
+  constructor
+  · simp [unjustified, h, FactStatus.negated_and]
+  · intro x
+    have hu := (accessEvidence .effective l a (effortResponse .includeOmission a n k)).2.mpr
+      (Or.inl h)
+    simp [effortClaim, accessClaim, orgClaim, d, hu, FactStatus.or_negated]
+
+/-- 三行各自比较无专项条款、纸面调取权、机制已落实但受托人事后违约。
+固定声明的损害属于同一错联。最后再把因果单独改为未定。 -/
+def oversightTest (f : Facts) : Prop :=
+  let m : Mandate := ⟨true,true,true,true,false,false,false,.inForce,false,false,false⟩
+  let a : Assessment := ⟨true,true,true,true,true,3,3⟩
+  let s := fromMandate m a .established .negated .negated
+  let noneAgreed : LogPlan := ⟨.established,.negated,.negated,.negated,.negated,.negated⟩
+  let equivalent := { noneAgreed with substitute := .established }
+  let paper := { noneAgreed with clause := .established, keep := .established }
+  let tested := { paper with restore := .established }
+  let alerted := { s with warning := .established }
+  let pay := fun q z => orgClaim .functional q z f .established .established true
+  examine (.entrust m) a = .gap ∧
+  examine (.entrust { m with assisted := true }) a = .met ∧
+  pay s noneAgreed = .established ∧ pay s equivalent = .undetermined ∧
+  orgClaim .specific s equivalent f .established .established true = .established ∧
+  pay s { noneAgreed with needed := .negated } = .undetermined ∧
+  pay s paper = .established ∧ pay s { paper with substitute := .established } = .undetermined ∧
+  pay s tested = .undetermined ∧ pay alerted tested = .established ∧
+  pay { alerted with acted := .established } tested = .undetermined ∧
+  orgClaim .functional s tested f .established .negated true = .established ∧
+  orgClaim .functional s tested f .established .negated false = .undetermined ∧
+  orgClaim .functional s paper { f with causation := .undetermined }
+    .established .established true = .undetermined
+
+theorem threeOversightTests :
+    oversightTest (row true false false) ∧ oversightTest (row true false true) ∧
+    oversightTest (row true true true) := by
+  constructor
+  · unfold oversightTest
+    decide
+  constructor <;> unfold oversightTest <;> decide
 
 end CnLaw.Findings.PublicInformationLiability

@@ -10,7 +10,7 @@
       "topic_class": "obligation_or_ambiguity_gap",
       "priority": "standard",
       "title_zh": "已公开个人信息再利用时，合理处理免责与侵害致损的赔偿责任如何衔接？",
-      "summary_zh": "合法再利用公开信息不能单独免除错联责任。委托方未调取日志能否视为拒交，要查控制、实际可行的措施、归责及正当理由。调取努力本身不能证明首次核验尽责。",
+      "summary_zh": "合法再利用不当然免除错联责任。委托方取不到核验日志时，分别查事前防护、实际监督和拒交时的控制。仅缺专项条款或仅有受托人违约，均不足以判断委托方有无过错。",
       "counterexample_zh": "假设合理使用合法公开信息，无同意、明确拒绝、重大影响或重大利益侵害。平台新增错误关联，个人已证明错联、侵害、损害和因果。平台独占匹配和核验记录，审结仍不能查明是否尽责。不再要求个人证明同一过错时触发赔偿，另要个人证明遗漏时不触发。直接沿用来源免责又会出现相反指令。未核实有裁判同时确认全部条件。",
       "quote": "处理个人信息侵害个人信息权益造成损害，个人信息处理者不能证明自己没有过错的，应当承担损害赔偿等侵权责任。",
       "lean_file": "CnLaw/Findings/PublicInformationLiability.lean",
@@ -97,11 +97,21 @@
         "CnLaw.Findings.PublicInformationLiability.effortPayment",
         "CnLaw.Findings.PublicInformationLiability.effortPivot",
         "CnLaw.Findings.PublicInformationLiability.separateDates",
-        "CnLaw.Findings.PublicInformationLiability.threeEffortTests"
+        "CnLaw.Findings.PublicInformationLiability.threeEffortTests",
+        "CnLaw.Findings.PublicInformationLiability.oversightPaths",
+        "CnLaw.Findings.PublicInformationLiability.planBounds",
+        "CnLaw.Findings.PublicInformationLiability.planPivot",
+        "CnLaw.Findings.PublicInformationLiability.safeguardsNeeded",
+        "CnLaw.Findings.PublicInformationLiability.mandateProjection",
+        "CnLaw.Findings.PublicInformationLiability.orgEvidence",
+        "CnLaw.Findings.PublicInformationLiability.orgPayment",
+        "CnLaw.Findings.PublicInformationLiability.orgPivot",
+        "CnLaw.Findings.PublicInformationLiability.noControlAtTrial",
+        "CnLaw.Findings.PublicInformationLiability.threeOversightTests"
       ],
       "target_citation": "《中华人民共和国民法典》第1036条第2项",
       "official_url": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/bgt/art/2023/art_60fb3863b7364b759123a42d1df568ca.html",
-      "summary_en": "Lawful reuse alone cannot excuse misattribution. Treating omitted retrieval as refusal involves control, practical steps, attribution and justification. Retrieval efforts alone cannot establish diligence in the original check."
+      "summary_en": "Lawful reuse alone cannot excuse misattribution. When logs are unavailable, distinguish safeguards and supervision from control at the alleged refusal. Neither a missing retrieval clause nor a provider breach alone settles the principal’s fault."
     }
   ],
   "proof_links": []
