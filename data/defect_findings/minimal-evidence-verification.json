@@ -1,0 +1,45 @@
+{
+  "schema": "cnlaw.defect_findings_shard.v1",
+  "findings": [
+    {
+      "id": "cn_09_003_art71_minimal-evidence-verification",
+      "law_id": "cn_09_003",
+      "articles": [
+        71
+      ],
+      "topic_class": "obligation_or_ambiguity_gap",
+      "priority": "standard",
+      "title_zh": "算法证据限定披露后，双方还能检验哪些事实？",
+      "summary_zh": "待人工复核的解释对照。证据保全要在达到保全目的时减轻对持有人的影响，个人信息处理另须限制收集范围和对个人权益的影响。本地查询、可信执行环境和仅交付可验证结果都需核对历史来源、质证条件和第三人保护。两类影响排序可能相反。",
+      "counterexample_zh": "假设60分通过，争议项加5分。甲由57加至62，乙本为62且无加项。即使两份分数均真实，仍不能仅从分数判断去掉争议项是否改变决定。若只争是否通过，另交反事实差异又会超过本例设定的信息上限。",
+      "quote": "证据应当在法庭上出示，并由当事人互相质证。对涉及国家秘密、商业秘密和个人隐私的证据应当保密，需要在法庭出示的，不得在公开开庭时出示。",
+      "lean_file": "CnLaw/Findings/MinimalEvidenceVerification.lean",
+      "lean_theorems": [
+        "CnLaw.Findings.MinimalEvidenceVerification.disclosure_possible_iff",
+        "CnLaw.Findings.MinimalEvidenceVerification.changed_iff",
+        "CnLaw.Findings.MinimalEvidenceVerification.score_insufficient",
+        "CnLaw.Findings.MinimalEvidenceVerification.report_iff",
+        "CnLaw.Findings.MinimalEvidenceVerification.scope_tests",
+        "CnLaw.Findings.MinimalEvidenceVerification.exact_scope",
+        "CnLaw.Findings.MinimalEvidenceVerification.ranking_needs_review",
+        "CnLaw.Findings.MinimalEvidenceVerification.authentic_score_still_insufficient",
+        "CnLaw.Findings.MinimalEvidenceVerification.reviewed_iff",
+        "CnLaw.Findings.MinimalEvidenceVerification.reviewed_scope",
+        "CnLaw.Findings.MinimalEvidenceVerification.selection_iff",
+        "CnLaw.Findings.MinimalEvidenceVerification.split_minima",
+        "CnLaw.Findings.MinimalEvidenceVerification.sample_status",
+        "CnLaw.Findings.MinimalEvidenceVerification.local_query_tests",
+        "CnLaw.Findings.MinimalEvidenceVerification.trusted_environment_tests",
+        "CnLaw.Findings.MinimalEvidenceVerification.result_tests",
+        "CnLaw.Findings.MinimalEvidenceVerification.procedure_tests",
+        "CnLaw.Findings.MinimalEvidenceVerification.result_without_record",
+        "CnLaw.Findings.MinimalEvidenceVerification.alternatives",
+        "CnLaw.Findings.MinimalEvidenceVerification.preservation_tests"
+      ],
+      "summary_en": "A question for legal review. A court preserving evidence must consider the holder's interests. Personal information rules also limit collection and the impact on individuals. Local queries, trusted execution and verifiable results require separate checks of provenance, opportunities to challenge the evidence and protection of others. The rankings can diverge.",
+      "target_citation": "《中华人民共和国个人信息保护法》第6条",
+      "official_url": "https://www.cac.gov.cn/2021-08/20/c_1631050028355286.htm"
+    }
+  ],
+  "proof_links": []
+}
