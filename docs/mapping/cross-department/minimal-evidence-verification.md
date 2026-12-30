@@ -79,3 +79,6 @@
 | 保全对象、目的或接收人不同时，排除该备选方案。 | `unrelated_ignored`, `comparison_domain_tests` |
 | 分别给出共同最低成立、不成立和待核的充要条件。 | `jointMinimum_iff`, `jointMinimum_negated_iff`, `jointMinimum_pending_iff` |
 | 区分两项排序相反、存在更轻的可行方案、影响或可行性尚未查清。 | `tradeoff_iff`, `split_minima`, `alternatives`, `comparison_tests` |
+| 载体不明仍须待核。完整性、处理依据与访问保存措施分别影响执行后的判断。 | `execution_safeguards` |
+| 即便方案影响较轻，仍须核实权限、固定能力、复核及保护安排，并排除无关标记。 | `proposal_safeguards` |
+| 诉中保全条件成立，不能由此推知紧急性、诉前申请及受理法院等诉前保全事实。 | `preservation_routes` |

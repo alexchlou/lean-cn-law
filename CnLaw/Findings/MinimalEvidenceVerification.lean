@@ -537,4 +537,34 @@ theorem stages_independent (log : FactStatus) :
     reviewed { onsite with method := .localQuery .established log } true hearing = log := by
   cases log <;> decide
 
+/-- 其他条件已满足时，核验者不能把不明载体当作已知缺失，也不能略去单项保障。 -/
+theorem execution_safeguards (v : FactStatus) :
+    trace { onsite with source := .preserved .unknown .established } = .undetermined ∧
+    reviewed { onsite with integrityReview := v } true hearing = v ∧
+    reviewed { enclave with lawfulProcessing := v } true hearing = v ∧
+    reviewed { resultOnly true with accessAndRetention := v } true hearing = v := by
+  cases v <;> decide
+
+/-- 即使影响较轻，授权、固定能力、复核和保护安排也须分别核实。 -/
+theorem proposal_safeguards (v : FactStatus) :
+    let x := candidate 1 1
+    let test := fun p => jointMinimum pendingSuit true p [candidate 2 2]
+    test { x with specificAuthority := v } = v ∧
+    test { x with canPreserve := v } = v ∧
+    test { x with reviewPlanned := v } = v ∧
+    test { x with safeguardsPlanned := v } = v ∧
+    test { x with scope := ⟨true, true⟩ } = .negated ∧
+    relation x { x with key := ⟨1, 1, 2⟩ } = .separate := by
+  cases v <;> decide
+
+/-- 诉中路径成立不填补诉前事实。逐一排除另外两个法院连结点，第三个未知仍须待核。 -/
+theorem preservation_routes :
+    let pre := fun f => (art84Model.expected f).preActionPreservationEligible
+    (art84Model.expected pendingSuit).inLitigationPreservationEligible = .established ∧
+    jointMinimum { pendingSuit with evidenceMayBeLost := .negated }
+      true (candidate 1 1) [] = .undetermined ∧
+    pre { pendingSuit with courtAtEvidenceLocation := .negated, courtAtRespondentDomicile := .negated } = .undetermined ∧
+    pre { pendingSuit with courtAtEvidenceLocation := .negated, courtHasCaseJurisdiction := .negated } = .undetermined ∧
+    pre { pendingSuit with courtAtRespondentDomicile := .negated, courtHasCaseJurisdiction := .negated } = .undetermined := by decide
+
 end CnLaw.Findings.MinimalEvidenceVerification

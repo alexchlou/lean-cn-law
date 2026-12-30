@@ -79,3 +79,6 @@ Assume a complete preservation record, real difficulty providing the original me
 | Exclude alternatives with a different preservation target, purpose or audience. | `unrelated_ignored`, `comparison_domain_tests` |
 | Characterize each outcome of the joint minimum test, including the unresolved case. | `jointMinimum_iff`, `jointMinimum_negated_iff`, `jointMinimum_pending_iff` |
 | Distinguish a tradeoff from a lighter viable alternative and from missing information on impact or feasibility. | `tradeoff_iff`, `split_minima`, `alternatives`, `comparison_tests` |
+| An unknown medium remains unresolved. Integrity, lawful processing and access and retention safeguards each affect the post-execution review. | `execution_safeguards` |
+| Even a lighter measure needs authority, preservation capability, planned review and safeguards, and must exclude unrelated flags in this example. | `proposal_safeguards` |
+| Eligibility during litigation does not settle urgency, a pre-action application or the forum for pre-action preservation. | `preservation_routes` |
