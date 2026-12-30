@@ -3470,4 +3470,384 @@ theorem threeAppraisalTests :
     decide
   constructor <;> unfold appraisalTest <;> decide
 
+/-! ### 旧模型灭失后，能否认定更正会改变当时的决定？
+
+限同一当事人被指毁损本笔决定所用、可特定的历史电子文件。先查是否尚能复原，
+再分开检验记录缺项、妨害审理、妨碍对方使用及损害因果。反事实报告从未生成。
+本节的技术事实仅指其余条件相同，只纠正错项和相应派生项，评分会由拒绝变为通过。 -/
+
+/-- 已知原分数、拒绝线和错项有正增量。两条规则都能解释原拒绝，
+更正的结果却相反，当且仅当拒绝线为正且原分数严格高于它。 -/
+def fitsDenial (score cut : Nat) (q : ScoreRule) : Prop :=
+  q.base + q.extra = score ∧ q.cut = cut ∧ 0 < q.extra ∧ denies q true = true
+
+theorem fitsDenialBounds (score cut : Nat) (q : ScoreRule) :
+    fitsDenial score cut q ↔ q.base + q.extra = score ∧ q.cut = cut ∧
+      q.base < score ∧ cut ≤ score := by
+  simp only [fitsDenial, denies, decide_eq_true_eq, ite_true]
+  omega
+
+theorem ambiguousDenial (score cut : Nat) :
+    (∃ x y, fitsDenial score cut x ∧ fitsDenial score cut y ∧
+      switches x = true ∧ switches y = false) ↔ 0 < cut ∧ cut < score := by
+  simp only [fitsDenial, (thresholdEffect ..).1, (thresholdEffect ..).2.1, denies,
+    decide_eq_true_eq, ite_true]
+  constructor
+  · rintro ⟨x, y, hx, hy, h, k⟩
+    omega
+  · intro h
+    refine ⟨⟨cut - 1, score + 1 - cut, cut⟩, ⟨cut, score - cut, cut⟩, ?_⟩
+    dsimp
+    omega
+
+/-- 原件现已无法使用。复原包括从受托方、备份或可验证的等效重建取得同一版本。
+另查该版本是否不可替代，以及若有它，其他输入、运行环境等是否足以完成鉴定。 -/
+structure Recovery where
+  unavailable : FactStatus
+  courtCopy : FactStatus
+  restorable : FactStatus
+  indispensable : FactStatus
+  otherwiseReady : FactStatus
+  deriving Repr
+
+def versionLost (l : LogLife) (r : Recovery) :=
+  FactStatus.all [formed l, r.unavailable, r.courtCopy.not, r.restorable.not]
+
+def lossPreventedTest (l : LogLife) (r : Recovery) :=
+  ((versionLost l r).and r.indispensable).and r.otherwiseReady
+
+theorem lossBounds (l : LogLife) (r : Recovery) :
+    (versionLost l r = .established ↔ formed l = .established ∧
+      r.unavailable = .established ∧ r.courtCopy = .negated ∧ r.restorable = .negated) ∧
+    (versionLost l r = .negated ↔ formed l = .negated ∨
+      r.unavailable = .negated ∨ r.courtCopy = .established ∨ r.restorable = .established) ∧
+    (lossPreventedTest l r = .established ↔ versionLost l r = .established ∧
+      r.indispensable = .established ∧ r.otherwiseReady = .established) ∧
+    (lossPreventedTest l r = .negated ↔ versionLost l r = .negated ∨
+      r.indispensable = .negated ∨ r.otherwiseReady = .negated) := by
+  simp only [lossPreventedTest, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    and_assoc, or_assoc]
+  simp [versionLost, FactStatus.all, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff, FactStatus.not_eq_established_iff, FactStatus.not_eq_negated_iff]
+
+/-- 本次仅要求提取已灭失的那份文件。即使把回应列为拒交，也无现成对象。
+先前尚可调取时的拒交须另查。保管失当本身不填入第 31 条的拒供项。 -/
+theorem missingAtRequest (d : TestDemand) (a : AppraisalApplication.Facts)
+    (b : Bool) (r : SupplyReading) (step : d.step = .extract)
+    (lost : d.file.existsAtRequest = .negated) :
+    requestedInference d = .negated ∧ supplyLoss r b d a = .negated := by
+  refine ⟨(requestedBounds d).2.2 lost, (supplyBounds r b d a).2.mpr ?_⟩
+  have h : materialScope r d = .negated := by
+    simp [materialScope, step, existingObject, lost, FactStatus.negated_and]
+  simp [h]
+
+/-- 保全到达的阶段均取毁损行为当时。后两项指对该人、该文件已生效的保全裁定，
+并区分是否已实际采取措施。仅申请保全不等于已经裁定。 -/
+inductive HoldStage where
+  | none | applied | binding | secured | unknown
+  deriving DecidableEq, Repr
+
+def orderInForce : HoldStage → FactStatus
+  | .none | .applied => .negated
+  | .binding | .secured => .established
+  | .unknown => .undetermined
+
+structure VersionEvent where
+  life : LogLife
+  essential : FactStatus  -- 该部分是法定记录不可替代的内容
+  timelyNotice : FactStatus  -- 毁损前已收到指明本笔决定和争议版本的异议
+  canPreserve : FactStatus   -- 当时确能合法留存
+  stage : HoldStage
+  party : FactStatus      -- 对该人适用当事人规则
+  documentary : FactStatus  -- 该电子文件适用书证规则，相关程序条件已核
+  conduct : DocumentProduction.Conduct  -- 行为时的控制、持有、特定目的和毁损等
+
+/-- 第 55 条第 2 项独立触发。只算第 56 条第 2 款下的提前中断。 -/
+def versionGap (v : VersionEvent) :=
+  (logGaps ⟨.negated, .established, .negated, .negated, .negated, .negated, .undetermined⟩
+    v.essential v.life).2
+
+theorem versionGapBounds (v : VersionEvent) :
+    (versionGap v = .established ↔ v.essential = .established ∧
+      ∃ y, y < 3 ∧ v.life = .made (some (y, false))) ∧
+    (versionGap v = .negated ↔ v.essential = .negated ∨ v.life = .never ∨
+      ∃ y b, 3 ≤ y ∧ v.life = .made (some (y, b))) := by
+  unfold versionGap
+  rw [(storageGap ..).1, (storageGap ..).2]
+  have yes : ImpactAssessment.required.expected
+      ⟨.negated, .established, .negated, .negated, .negated, .negated, .undetermined⟩ =
+      .established := by decide
+  simp [yes]
+
+/-- 第 48 条第 2 款的认定权限。factClaim 只指对方主张以该文件证明的具体事实。
+通知、法定保管期和保全裁定可以影响对目的的评价，均不直接代填目的。 -/
+def versionPower (v : VersionEvent) :=
+  (v.party.and v.documentary).and (destructionPower v.life v.conduct)
+
+theorem versionPowerBounds (v : VersionEvent) :
+    (versionPower v = .established ↔ v.party = .established ∧ v.documentary = .established ∧
+      formed v.life = .established ∧ v.conduct.controls = .established ∧
+      v.conduct.holds = .established ∧ v.conduct.obstructionPurpose = .established ∧
+      (v.conduct.destroyed = .established ∨ v.conduct.otherActMakingUnusable = .established) ∧
+      v.conduct.factClaim = .established) ∧
+    (versionPower v = .negated ↔ v.party = .negated ∨ v.documentary = .negated ∨
+      formed v.life = .negated ∨ v.conduct.controls = .negated ∨
+      v.conduct.holds = .negated ∨ v.conduct.obstructionPurpose = .negated ∨
+      (v.conduct.destroyed = .negated ∧ v.conduct.otherActMakingUnusable = .negated) ∨
+      v.conduct.factClaim = .negated) := by
+  simp only [versionPower, FactStatus.and_eq_established_iff, FactStatus.and_eq_negated_iff,
+    (destructionConditions ..).1, (destructionConditions ..).2, and_assoc, or_assoc, true_and]
+
+/-- 作为对照，假定收到具体异议后有能力留存而仍毁损，即可替代妨碍目的。
+这是一项待检验的扩张假说，不能由第 113 条的文字直接推出。 -/
+def noticeInsteadOfPurpose (v : VersionEvent) :=
+  let expanded := v.conduct.obstructionPurpose.or (v.timelyNotice.and v.canPreserve)
+  versionPower { v with conduct := { v.conduct with obstructionPurpose := expanded } }
+
+theorem noticeOverreach (v : VersionEvent) :
+    (noticeInsteadOfPurpose v = .established ∧ versionPower v ≠ .established) ↔
+    v.party = .established ∧ v.documentary = .established ∧ formed v.life = .established ∧
+    v.conduct.controls = .established ∧ v.conduct.holds = .established ∧
+    (v.conduct.destroyed = .established ∨ v.conduct.otherActMakingUnusable = .established) ∧
+    v.conduct.factClaim = .established ∧ v.timelyNotice = .established ∧
+    v.canPreserve = .established ∧ v.conduct.obstructionPurpose ≠ .established := by
+  simp only [noticeInsteadOfPurpose, ne_eq, (versionPowerBounds ..).1,
+    FactStatus.or_eq_established_iff, FactStatus.and_eq_established_iff]
+  grind
+
+open PreservationCoercionAndFees in
+/-- 本次只核民诉法第 114 条第 1 款第 1 项中的毁灭重要证据妨碍审理，
+以及第 6 项的拒不履行。其余行为另查。实际采取何种制裁仍由法院决定。 -/
+def proceduralPower (v : VersionEvent) (key hindered refusedOrder : FactStatus) :=
+  let destroyed := FactStatus.all [formed v.life, v.conduct.destroyed, key, hindered]
+  let refused := (orderInForce v.stage).and refusedOrder
+  (art114Model.expected ⟨(fun
+    | .forgeOrDestroyKeyEvidence => destroyed
+    | .refuseToPerformEffectiveJudgmentOrRuling => refused
+    | _ => .negated), .undetermined, .undetermined⟩).fineOrDetentionPermitted
+
+theorem proceduralBounds (v : VersionEvent) (k h o : FactStatus) :
+    (proceduralPower v k h o = .established ↔
+      (formed v.life = .established ∧ v.conduct.destroyed = .established ∧
+        k = .established ∧ h = .established) ∨
+      ((v.stage = .binding ∨ v.stage = .secured) ∧ o = .established)) ∧
+    (proceduralPower v k h o = .negated ↔
+      (formed v.life = .negated ∨ v.conduct.destroyed = .negated ∨
+        k = .negated ∨ h = .negated) ∧
+      (v.stage = .none ∨ v.stage = .applied ∨ o = .negated)) := by
+  have aux (a b : FactStatus) :
+      (PreservationCoercionAndFees.art114Model.expected
+        ⟨(fun | .forgeOrDestroyKeyEvidence => a
+              | .refuseToPerformEffectiveJudgmentOrRuling => b
+              | _ => .negated), .undetermined, .undetermined⟩).fineOrDetentionPermitted =
+        a.or b := by cases a <;> cases b <;> decide
+  unfold proceduralPower
+  dsimp only
+  rw [aux]
+  cases hs : v.stage <;> simp [orderInForce, FactStatus.all, FactStatus.or_eq_established_iff,
+    FactStatus.or_eq_negated_iff, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff]
+
+/-- 损毁对象是历史电子文件。再问对方具体主张是否正是评分翻转，
+该文件在本案能否证明它，以及法院结合反证是否实际采纳。 -/
+structure VersionClaim where
+  event : VersionEvent
+  changeClaim : FactStatus
+  probative : FactStatus
+  adopted : FactStatus
+
+def inferredChange (q : VersionClaim) :=
+  FactStatus.all [versionPower q.event, q.changeClaim, q.probative, q.adopted]
+
+theorem inferredBounds (q : VersionClaim) :
+    (inferredChange q = .established ↔ versionPower q.event = .established ∧
+      q.changeClaim = .established ∧ q.probative = .established ∧ q.adopted = .established) ∧
+    (inferredChange q = .negated ↔ versionPower q.event = .negated ∨
+      q.changeClaim = .negated ∨ q.probative = .negated ∨ q.adopted = .negated) := by
+  simp [inferredChange, FactStatus.all, FactStatus.and_eq_established_iff,
+    FactStatus.and_eq_negated_iff]
+
+/-- 限无法补做鉴定的场景。先保留既有证据所作认定。仅在原有因果待核时，
+用所认定的评分变化补足其中一环。不能覆盖已查明的相反因果结论，
+与已校验规则抵触时也不能仅靠该推认补足。 -/
+def versionLink (c : DecisionCase) (q : VersionClaim) :=
+  completeFinding (decisionLink .contextual c)
+    (FactStatus.all [actualUse .contextual c.record, inferredChange q,
+      scoreCheck .contextual c.record, c.record.carried, c.record.damageLink])
+
+theorem versionLinkBounds (c : DecisionCase) (q : VersionClaim) :
+    (versionLink c q = .established ↔ decisionLink .contextual c = .established ∨
+      decisionLink .contextual c = .undetermined ∧ actualUse .contextual c.record = .established ∧
+      inferredChange q = .established ∧ scoreCheck .contextual c.record = .established ∧
+      c.record.carried = .established ∧ c.record.damageLink = .established) ∧
+    (versionLink c q = .negated ↔ c.actor.link = .negated) := by
+  simp [versionLink, (findingBounds ..).1, (findingBounds ..).2.1, (linkBounds ..).2,
+    FactStatus.all, FactStatus.and_eq_established_iff]
+
+/-- 无法完成试验与无法证明事实有别。只在此项推认首次补足因果时列出全部条件。 -/
+theorem inferenceAddsLink (c : DecisionCase) (q : VersionClaim) :
+    (versionLink c q = .established ∧ decisionLink .contextual c ≠ .established) ↔
+    c.actor.link = .undetermined ∧ switchSupport .contextual c.record ≠ .established ∧
+    actualUse .contextual c.record = .established ∧ versionPower q.event = .established ∧
+    q.changeClaim = .established ∧ q.probative = .established ∧ q.adopted = .established ∧
+    scoreCheck .contextual c.record = .established ∧ c.record.carried = .established ∧
+    c.record.damageLink = .established := by
+  rw [(versionLinkBounds ..).1]
+  simp only [decisionLink, (findingBounds ..).1, (findingBounds ..).2.2, (inferredBounds ..).1,
+    ne_eq, FactStatus.and_eq_established_iff]
+  grind
+
+/-- 仍只分配本次处理的过错。审结时个人就具体损害及因果举证不足，
+与审结时处理者未能证明自己没有过错，分别处理。 -/
+def versionPayment (a : Allocation) (c : DecisionCase) (q : VersionClaim)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) :=
+  relayPayment a s { c.actor with link := claimItem true (versionLink c q) }
+    (decisionReplay .contextual c true) m w true
+
+theorem versionBurdens (c : DecisionCase) (q : VersionClaim)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) :
+    let common := c.afterFront = .established ∧ actualUse .contextual c.record = .established ∧
+      c.wrong = .established ∧ c.actor.processor = .established ∧
+      participation c.actor.own c.actor.relation = .established ∧
+      c.actor.infringed = .established ∧ c.additional = .established ∧
+      versionLink c q = .established
+    (versionPayment .faultOnly c q s m w = .established ↔
+      common ∧ ¬ (relayGap s m = .negated ∧ w = .established)) ∧
+    (versionPayment .separate c q s m w = .established ↔
+      common ∧ relayGap s m = .established ∧ w = .established) := by
+  simp only [versionPayment, relayAtClose, (relayAllocation ..).1, relayProof, decisionReplay,
+    usedOld, FactStatus.negated_or, FactStatus.established_and, (claimItemBounds ..).1, and_self]
+
+/-- 第 48 条的权限何时通过本项事实认定第一次触发赔偿？未证明无过错
+可以补足过错这一环，但不能补足未传到实际决定的变化或未证明的损失联系。 -/
+theorem inferenceAddsPayment (c : DecisionCase) (q : VersionClaim)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus) :
+    (versionPayment .faultOnly c q s m w = .established ∧
+      decisionPayment .faultOnly .contextual c true s m w true ≠ .established) ↔
+    c.afterFront = .established ∧ c.wrong = .established ∧ c.actor.processor = .established ∧
+    participation c.actor.own c.actor.relation = .established ∧
+    c.actor.infringed = .established ∧ c.additional = .established ∧
+    ¬ (relayGap s m = .negated ∧ w = .established) ∧
+    c.actor.link = .undetermined ∧ switchSupport .contextual c.record ≠ .established ∧
+    actualUse .contextual c.record = .established ∧ versionPower q.event = .established ∧
+    q.changeClaim = .established ∧ q.probative = .established ∧ q.adopted = .established ∧
+    scoreCheck .contextual c.record = .established ∧ c.record.carried = .established ∧
+    c.record.damageLink = .established := by
+  have h := inferenceAddsLink c q
+  rw [(versionBurdens ..).1, ne_eq, (decisionBurdens _ _ _ _ _ _ true).1]
+  unfold decisionProof
+  simp only [ne_eq] at *
+  grind
+
+theorem versionShortfall (c : DecisionCase) (q : VersionClaim)
+    (s : RelayReading) (m : FollowUp) (w : FactStatus)
+    (missing : actualUse .contextual c.record ≠ .established ∨
+      c.additional = .negated ∨
+      versionLink c q ≠ .established) :
+    versionPayment .faultOnly c q s m w = .negated ∧
+    versionPayment .separate c q s m w = .negated := by
+  have h : versionPayment .faultOnly c q s m w = .negated := by
+    rw [versionPayment, (relayBounds ..).2]
+    simp only [decisionReplay, usedOld, FactStatus.negated_or,
+      FactStatus.established_and, (claimItemBounds true _).2.2]
+    grind
+  refine ⟨h, ?_⟩
+  change (versionPayment .faultOnly c q s m w).and
+    (provenOmission (careFinding (relayGap s m).not w true)) = .negated
+  exact (FactStatus.and_eq_negated_iff ..).mpr (.inl h)
+
+/-- 一份确已形成、行为人控制且持有的电子文件被删除。对方已提出相应事实主张。
+y 是保管中断时已满的周年数。预设该人能合法留存，未预设其妨碍目的。 -/
+def removedVersion (y : Nat) (essential notice : FactStatus)
+    (stage : HoldStage) (purpose : FactStatus) : VersionEvent :=
+  ⟨.made (some (y, false)), essential, notice, .established, stage, .established,
+    .established, ⟨.established, .negated, .undetermined, .negated, .established,
+    purpose, .established, .negated, .established⟩⟩
+
+def noCopy : Recovery :=
+  ⟨.established, .negated, .negated, .established, .established⟩
+
+/-- 四种情形都可以造成永久不能。能力、目的与曾否收到争议通知另核。 -/
+theorem removedBounds (y : Nat) (e n p : FactStatus) (s : HoldStage) :
+    let v := removedVersion y e n s p
+    lossPreventedTest v.life noCopy = .established ∧
+    lossPreventedTest v.life { noCopy with courtCopy := .established } = .negated ∧
+    lossPreventedTest v.life { noCopy with restorable := .undetermined } = .undetermined ∧
+    lossPreventedTest v.life { noCopy with otherwiseReady := .negated } = .negated ∧
+    versionPower v = p := by
+  cases p <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 一、正常迭代。非必需记录，常规轮换，已查明没有妨碍目的、妨害审理或拒令。
+反面检验：满三年后为妨碍使用而删除，仍可进入事实推认。 -/
+theorem routineUpdate (y : Nat) :
+    let v := removedVersion y .negated .negated .none .negated
+    let late := removedVersion (y + 3) .established .negated .none .established
+    versionGap v = .negated ∧ versionPower v = .negated ∧
+    proceduralPower v .established .negated .negated = .negated ∧
+    versionGap late = .negated ∧ versionPower late = .established := by
+  refine ⟨(versionGapBounds _).2.mpr (.inl rfl), rfl, rfl, ?_, rfl⟩
+  exact (versionGapBounds _).2.mpr (.inr (.inr ⟨y + 3, false, by omega, rfl⟩))
+
+/-- 二、保存期限内删除必需的内容，记录缺项确定，推认权限仍随目的变化。 -/
+theorem earlyRemoval (y : Nat) (h : y < 3) (p : FactStatus) :
+    let v := removedVersion y .established .negated .none p
+    versionGap v = .established ∧ versionPower v = p := by
+  refine ⟨(versionGapBounds _).1.mpr ⟨rfl, y, h, rfl⟩, ?_⟩
+  cases p <;> rfl
+
+/-- 三、受通知且能保存，目的未明。若另有针对性清除指令证明目的，结论才变。 -/
+theorem notifiedRemoval (y : Nat) :
+    let v := removedVersion y .negated .established .none .undetermined
+    versionPower v = .undetermined ∧ noticeInsteadOfPurpose v = .established ∧
+    versionPower { v with canPreserve := .negated } = .undetermined ∧
+    noticeInsteadOfPurpose { v with canPreserve := .negated } = .undetermined ∧
+    versionPower (removedVersion y .negated .established .none .established) = .established := by
+  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 四、已经保全后故意毁灭重要证据且妨碍审理。即便拒令未查明，
+程序制裁权限仍成立。故意删除与以妨碍对方使用为目的须分别判断。 -/
+theorem securedRemoval (y : Nat) (p : FactStatus) :
+    let v := removedVersion y .negated .established .secured p
+    versionPower v = p ∧ proceduralPower v .established .established .undetermined = .established ∧
+    proceduralPower v .negated .negated .established = .established ∧
+    proceduralPower { v with stage := .applied } .negated .negated .established = .negated ∧
+    versionPower { v with party := .negated } = .negated := by
+  cases p <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- 固定原拒绝、旧值实际采用和损失联系。无可用副本、无既有重算结果，
+也没有新鉴定。四行仅改版本历史。末行再单独撤掉认定、传递、损失联系等条件。
+同时保留以别的材料独立证明因果和校准后明确不改判的对照。 -/
+theorem fourVersionOutcomes :
+    let y := FactStatus.established
+    let n := FactStatus.negated
+    let u := FactStatus.undetermined
+    let a := removedVersion 2 n n .none n
+    let b := removedVersion 2 y n .none n
+    let d := removedVersion 2 n y .none u
+    let e := removedVersion 2 n y .secured y
+    let q : VersionClaim := ⟨e, y, y, y⟩
+    let unavailable : DecisionFile := ⟨y, n, n, .unclear, ⟨n, y, n, n⟩, y, y, n, n⟩
+    let weight := { unavailable with
+      existsAtRequest := y, control := y, response := .withheld, adopted := y, sufficient := y }
+    let p : ScoringProof :=
+      ⟨unavailable, unavailable, unavailable, y, ⟨55, 10, 60⟩, u, n, y, y⟩
+    let c : DecisionCase := ⟨⟨y, y, .independent, y, u⟩, p, y, y, y⟩
+    let m : FollowUp := ⟨n, y, y, n, y, y, u, y, y⟩
+    let pay := fun x z => versionPayment .faultOnly x z .riskBased m y
+    let check := fun r => pay { c with record := r } q
+    let result := fun v => pay c { q with event := v }
+    decisionLink .contextual c = u ∧
+    result a = n ∧ result b = n ∧ result d = n ∧ result e = y ∧
+    result (removedVersion 2 n y .none y) = y ∧
+    pay c { q with changeClaim := n } = n ∧ pay c { q with probative := u } = n ∧
+    pay c { q with adopted := n } = n ∧ check { p with used := u } = n ∧
+    check { p with carried := n } = n ∧ check { p with damageLink := u } = n ∧
+    check { p with weights := weight, calibrated := y, rule := ⟨60, 5, 60⟩ } = n ∧
+    pay { c with additional := n } q = n ∧
+    pay { c with actor := { c.actor with link := n } } q = n ∧
+    pay { c with actor := { c.actor with link := y } } { q with event := a } = y ∧
+    versionPayment .separate c q .riskBased m y = n ∧
+    versionPayment .faultOnly c q .riskBased { m with pursued := y } y = u := by
+  decide
+
 end CnLaw.Findings.PublicInformationLiability
