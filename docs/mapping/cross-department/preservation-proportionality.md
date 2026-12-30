@@ -39,14 +39,14 @@
 
 ## 证明索引
 
-| 可检验的问题 | Lean 定理 |
-| --- | --- |
-| 能否赶在覆盖前固定同一争点的全部材料？越权或多取画像有何后果？ | `suitable_iff`、`eligible_iff`、`separate_paths`、`suitability_tests`、`legal_limits` |
-| 什么能证明最小，什么能推翻？替代项超范围或待核怎么办？ | `screen_iff`、`screen_failure_iff`、`excess_ignored`、`necessity_tests`、`incomplete_search` |
-| 共同最低与没有全面更轻的替代项相差在哪里？ | `both_iff`、`necessity_of_both`、`rival_minima`、`redesign_restores_both` |
-| 能否找出反向排序的具体方案，并排除清单内其他共同最低项？ | `tradeoff_witness`、`no_common_minimum` |
-| 哪些区间内的估值一致支持、一致反对或有分歧？ | `burden_mono`、`balance_iff`、`balance_failure_iff`、`balance_pending_iff`、`narrow_tests` |
-| 提高收益能补正越权或忽略更轻方案吗？改变权重有何影响？ | `no_offset`、`concurrent_implies_proportional`、`weight_reversal`、`selection_readings` |
-| 书面理由、口头笔录和上诉分别怎么查？ | `ruling_fields`、`written_form`、`written_reason_required`、`oral_record`、`appeal_separate` |
-| 采否证据的理由能替代保全理由吗？理由能赋予权限吗？ | `admission_iff`、`independent_reasons`、`reasons_cannot_authorize` |
-| 按加强标准须回应哪一项？一般形式审查能否推出回应充分？ | `addressed_iff`、`enhanced_implies_form`、`tradeoff_requires_answer`、`response_tests`、`reasons_tests`、`reasoning_readings` |
+| 可检验的问题 | 算例或结论 | Lean 定理 |
+| --- | --- | --- |
+| 能否赶在覆盖前固定同一争点的全部材料？越权或多取画像有何后果？ | 所需字段齐备但夹带无关画像，资格检验结果为否定。 | `suitable_iff`、`eligible_iff`、`separate_paths`、`suitability_tests`、`legal_limits` |
+| 什么能证明最小，什么能推翻？替代项超范围或待核怎么办？ | 候选合格、尚未查全且没有确定反例，最小性检验结果为待定。 | `screen_iff`、`screen_failure_iff`、`excess_ignored`、`necessity_tests`、`incomplete_search` |
+| 共同最低与没有全面更轻的替代项相差在哪里？ | 丙如期合规完成时，丙的共同最低检验结果为肯定。 | `both_iff`、`necessity_of_both`、`rival_minima`、`redesign_restores_both` |
+| 能否找出反向排序的具体方案，并排除清单内其他共同最低项？ | 只有甲乙时，双方排序相反，任选其一，共同最低检验结果为否定。 | `tradeoff_witness`、`no_common_minimum` |
+| 哪些区间内的估值一致支持、一致反对或有分歧？ | 增益在4到5之间，负担为5且允许相等，结果为待定。 | `burden_mono`、`balance_iff`、`balance_failure_iff`、`balance_pending_iff`、`narrow_tests` |
+| 提高收益能补正越权或忽略更轻方案吗？改变权重有何影响？ | 候选已查明越权，无论增益多高，有限权衡结果为否定。 | `no_offset`、`concurrent_implies_proportional`、`weight_reversal`、`selection_readings` |
+| 书面理由、口头笔录和上诉分别怎么查？ | 书面裁定未写理由，第157条形式审查结果为否定。 | `ruling_fields`、`written_form`、`written_reason_required`、`oral_record`、`appeal_separate` |
+| 采否证据的理由能替代保全理由吗？理由能赋予权限吗？ | 证据无争议且未交代采否理由，第97条检验结果为肯定。 | `admission_iff`、`independent_reasons`、`reasons_cannot_authorize` |
+| 按加强标准须回应哪些备选方案？一般形式审查能否推出回应充分？ | 甲有四项理由但未回应合格的乙，加强说理检验结果为否定。 | `addressed_iff`、`enhanced_implies_form`、`tradeoff_requires_answer`、`response_tests`、`reasons_tests`、`reasoning_readings` |

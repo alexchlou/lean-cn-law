@@ -39,14 +39,14 @@ For example, if C is feasible, the court could explain that overwriting in twelv
 
 ## Proof index
 
-| Question | Lean theorems |
-| --- | --- |
-| Can the exact record be secured in time? What if collection exceeds authority or scope? | `suitable_iff`, `eligible_iff`, `separate_paths`, `suitability_tests`, `legal_limits` |
-| Which alternatives establish or defeat minimality? How do excess scope and uncertainty differ? | `screen_iff`, `screen_failure_iff`, `excess_ignored`, `necessity_tests`, `incomplete_search` |
-| How does a common minimum differ from an undominated option? | `both_iff`, `necessity_of_both`, `rival_minima`, `redesign_restores_both` |
-| Can we exhibit the opposing option and rule out every common minimum on the list? | `tradeoff_witness`, `no_common_minimum` |
-| When do all, none or only some valuations support the option? | `burden_mono`, `balance_iff`, `balance_failure_iff`, `balance_pending_iff`, `narrow_tests` |
-| Can a higher gain cure a failed prerequisite or dominance? Can weights reverse results? | `no_offset`, `concurrent_implies_proportional`, `weight_reversal`, `selection_readings` |
-| What follows for written reasons, oral records and appeal? | `ruling_fields`, `written_form`, `written_reason_required`, `oral_record`, `appeal_separate` |
-| Can admission reasons substitute for preservation reasons? Can reasons confer authority? | `admission_iff`, `independent_reasons`, `reasons_cannot_authorize` |
-| Which alternative needs a response under the stronger reading? Does form suffice? | `addressed_iff`, `enhanced_implies_form`, `tradeoff_requires_answer`, `response_tests`, `reasons_tests`, `reasoning_readings` |
+| Question | Example or conclusion | Lean theorems |
+| --- | --- | --- |
+| Can the exact record be secured in time? What if collection exceeds authority or scope? | With all required fields plus unrelated profiles, the eligibility result is negated. | `suitable_iff`, `eligible_iff`, `separate_paths`, `suitability_tests`, `legal_limits` |
+| Which alternatives establish or defeat minimality? How do excess scope and uncertainty differ? | With an incomplete search and no confirmed counterexample for an eligible plan, the minimality result is undetermined. | `screen_iff`, `screen_failure_iff`, `excess_ignored`, `necessity_tests`, `incomplete_search` |
+| How does a common minimum differ from an undominated option? | If C is timely and lawful, its common minimum result is established. | `both_iff`, `necessity_of_both`, `rival_minima`, `redesign_restores_both` |
+| Can we exhibit the opposing option and rule out every common minimum on the list? | With only A and B the rankings reverse. For either option the common minimum result is negated. | `tradeoff_witness`, `no_common_minimum` |
+| When do all, none or only some valuations support the option? | With gain from 4 to 5, burden 5 and equality allowed, the result is undetermined. | `burden_mono`, `balance_iff`, `balance_failure_iff`, `balance_pending_iff`, `narrow_tests` |
+| Can a higher gain cure a failed prerequisite or dominance? Can weights reverse results? | For an unauthorized plan, whatever the gain, the limited balancing result is negated. | `no_offset`, `concurrent_implies_proportional`, `weight_reversal`, `selection_readings` |
+| What follows for written reasons, oral records and appeal? | For a written ruling with no reasons, the art. 157 form result is negated. | `ruling_fields`, `written_form`, `written_reason_required`, `oral_record`, `appeal_separate` |
+| Can admission reasons substitute for preservation reasons? Can reasons confer authority? | For undisputed evidence without admission reasons, the art. 97 check result is established. | `admission_iff`, `independent_reasons`, `reasons_cannot_authorize` |
+| Which alternative needs a response under the stronger reading? Does form suffice? | If A covers the four grounds but leaves eligible B unanswered, the stronger reasoning result is negated. | `addressed_iff`, `enhanced_implies_form`, `tradeoff_requires_answer`, `response_tests`, `reasons_tests`, `reasoning_readings` |
